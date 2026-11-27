@@ -19,6 +19,21 @@
 --- <
 
 local contextmenu = require("ui.contextmenu")
+local nerd = require("lib.nvim.ui.nerd_font")
+
+---@internal
+--- One glyph per entry, drawn in the renderer's icon column (`opts.icon`), never in the
+--- label: a label that starts with spaces or a glyph indents its row past every other one.
+--- ASCII fallback without a declared Nerd Font.
+---@type table<string, string>
+local ICON = {
+  details = nerd.glyph("F02FC", "i"), -- information-outline
+  sort = nerd.glyph("F04BA", "s"), -- sort
+  range = nerd.glyph("F00ED", "t"), -- calendar
+  refresh = nerd.glyph("F0450", "r"), -- refresh
+  export = nerd.glyph("F0193", "E"), -- content-save
+  stats = nerd.glyph("F0128", "G"), -- chart-bar
+}
 
 local M = {}
 
@@ -103,12 +118,12 @@ function M.items()
 
   contextmenu.group(
     out,
-    contextmenu.entry(selected, "  Show details", function()
+    contextmenu.entry(selected, "Show details", function()
       local repo = selected_repo(dashboard_state.get_state())
       if repo then
         require("github_stats.dashboard.detail").show_detail(repo)
       end
-    end, "<CR>")
+    end, "<CR>", { icon = ICON.details })
   )
 
   local actions = require("github_stats.dashboard.actions")
@@ -116,51 +131,53 @@ function M.items()
 
   contextmenu.group(
     out,
-    contextmenu.entry(true, "  Cycle sort", function()
+    contextmenu.entry(true, "Cycle sort", function()
       actions.cycle_sort()
       dashboard.schedule_render(false)
-    end, "s"),
-    contextmenu.entry(true, "  Cycle time range", function()
+    end, "s", { icon = ICON.sort }),
+    contextmenu.entry(true, "Cycle time range", function()
       actions.cycle_time_range()
       dashboard.schedule_render(false)
-    end, "t"),
-    contextmenu.entry(true, "  Custom time range…", function()
+    end, "t", { icon = ICON.range }),
+    contextmenu.entry(true, "Custom time range…", function()
       actions.prompt_custom_time_range()
       dashboard.schedule_render(false)
-    end, "T"),
-    contextmenu.entry(true, "  Maximum time range", function()
+    end, "T", { icon = ICON.range }),
+    contextmenu.entry(true, "Maximum time range", function()
       actions.set_max_time_range()
       dashboard.schedule_render(false)
-    end, "m")
+    end, "m", { icon = ICON.range })
   )
 
   contextmenu.group(
     out,
-    contextmenu.entry(true, "  Refresh dashboard", function()
+    contextmenu.entry(true, "Refresh dashboard", function()
       dashboard.schedule_render(true)
-    end, "r"),
+    end, "r", { icon = ICON.refresh }),
     contextmenu.entry(
       true,
-      "  Force-refresh all repositories",
+      "Force-refresh all repositories",
       force_refresh(actions.refresh_all, "[github-stats] Refreshing all repositories..."),
-      "R"
+      "R",
+      { icon = ICON.refresh }
     ),
     contextmenu.entry(
       selected,
-      "  Force-refresh selected repository",
+      "Force-refresh selected repository",
       force_refresh(actions.force_refresh_selected, "[github-stats] Force-refreshing selected repository..."),
-      "f"
+      "f",
+      { icon = ICON.refresh }
     )
   )
 
   contextmenu.group(
     out,
-    contextmenu.entry(selected, "  Export selected…", function()
+    contextmenu.entry(selected, "Export selected…", function()
       local repo = selected_repo(dashboard_state.get_state())
       if repo then
         export_selected(repo)
       end
-    end)
+    end, nil, { icon = ICON.export })
   )
 
   return out
@@ -176,7 +193,7 @@ function M.submenu(label)
   if #items == 0 then
     return nil
   end
-  return contextmenu.submenu(label or "  GitHub Stats", items)
+  return contextmenu.submenu(label or "GitHub Stats", items, { icon = ICON.stats })
 end
 
 return M

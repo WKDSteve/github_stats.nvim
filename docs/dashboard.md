@@ -342,7 +342,7 @@ a host's own `<RightMouse>` dispatcher:
 
 ```lua
 local items = require("github_stats.integrations.menu").items()
-local sub = require("github_stats.integrations.menu").submenu() -- { name = "  GitHub Stats", items = {…} } | nil
+local sub = require("github_stats.integrations.menu").submenu() -- { name = "GitHub Stats", items = {…} } | nil
 ```
 
 ---

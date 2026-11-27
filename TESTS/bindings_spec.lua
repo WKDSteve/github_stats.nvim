@@ -691,6 +691,21 @@ describe("context menu integration", function()
     assert.is_not_nil(item(items, "Export selected"))
   end)
 
+  it("puts each glyph in the icon column, never in the label", function()
+    -- A label that starts with spaces indents its row past every other one.
+    dashboard_state.init_state(REPOS)
+    local sub = menu.submenu()
+    assert.equals("GitHub Stats", sub.name)
+    assert.equals("string", type(sub.icon))
+    for _, entry in ipairs(sub.items) do
+      if entry.name ~= "separator" and not entry.__heading then
+        assert.is_nil(entry.name:match("^%s"), entry.name)
+        assert.equals("string", type(entry.icon), entry.name)
+        assert.are_not.equal("", entry.icon, entry.name)
+      end
+    end
+  end)
+
   it("mirrors the dashboard's own keys as right-hand hints", function()
     dashboard_state.init_state(REPOS)
     local items = menu.items()
