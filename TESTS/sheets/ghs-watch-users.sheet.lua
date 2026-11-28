@@ -6,6 +6,8 @@ return {
   title = "watch_users: the background cycle discovers and fetches a user's repositories",
   sizes = { { rows = 30, cols = 110 } },
   args = { "-c", "luafile TESTS/sheets/fixtures/start_watch_users.lua" },
+  -- the UI is there at VimEnter, as in a terminal: the first cycle, which needs one, runs right after the start
+  ui = "before-enter",
   steps = {
     {
       wait = [[_G.called("curl", "/users/octo/repos")]],

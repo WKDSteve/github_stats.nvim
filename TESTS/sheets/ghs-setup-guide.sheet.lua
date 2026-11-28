@@ -1,4 +1,4 @@
--- Feature sheet: the setup guide on the first start of a second machine -- `:GithubStats setup`, the user picks remote
+-- Feature sheet: the setup guide on the first start of a second machine -- it opens by itself, the user picks remote
 -- mode, the guide finds the GitHub login and the existing data repository through `gh`, clones it, sees the secret
 -- is set and starts the workflow. `gh` is the stand-in fixtures/fake_github.lua, the data repository a local bare
 -- repository (nothing reaches GitHub).
@@ -8,14 +8,13 @@ return {
   title = "The setup guide on a second machine: remote mode, clone the existing data repository",
   sizes = { { rows = 30, cols = 120 } },
   args = { "-c", "luafile TESTS/sheets/fixtures/start_setup_guide.lua" },
+  -- the UI is there at VimEnter, as in a terminal: the guide asks for one before it opens by itself
+  ui = "before-enter",
   steps = {
-    -- On a real first start the guide opens by itself; it asks for a UI at VimEnter, and a sheet's UI attaches after
-    -- VimEnter (manual line below), so here the user opens it.
-    { keys = ":GithubStats setup<CR>" },
     {
       wait = [[_G.floattext():find("Where should the GitHub traffic history live?", 1, true)]],
       timeout = 10000,
-      note = "the guide asks where the history should live",
+      note = "on the first start the guide opens by itself and asks where the history should live",
     },
     { keys = "<CR>", note = "remote (the first, recommended choice)" },
     {
@@ -53,7 +52,6 @@ return {
     },
   },
   manual = {
-    "the first start after installing (nothing in the spec): the guide opens by itself after about 1.5 s",
     ":GithubStats setup on the very first machine with a real GitHub account: it creates the data repository and sets the secret",
   },
 }
