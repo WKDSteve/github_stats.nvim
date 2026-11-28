@@ -24,9 +24,8 @@
 ---@field buffer integer? Dashboard buffer handle
 ---@field window integer? Dashboard window handle
 
---- Right-click context menu (nvzone/menu, a soft dependency). Only
---- controls whether the trigger and entries are offered; the
---- integration turns itself off when nvzone/menu is absent.
+--- Right-click context menu (`ui.contextmenu`). Only
+--- controls whether the trigger and entries are offered.
 ---@class GHStats.DashboardMenuConfig
 ---@field enable? boolean Offer the context menu at all (default true)
 
@@ -55,7 +54,7 @@
 ---@field sparkline_width? integer Width of a row's daily-breakdown sparkline, in characters (default 24)
 ---@field render_debounce_ms? integer Minimum time between dashboard renders in ms (default 50)
 ---@field theme? "default"|"minimal"|"compact" Display theme (reserved for future)
----@field menu? GHStats.DashboardMenuConfig Right-click context menu (nvzone/menu)
+---@field menu? GHStats.DashboardMenuConfig Right-click context menu (`ui.contextmenu`)
 ---@field keybindings? GHStats.DashboardKeybindings Customizable keybindings
 
 --- The dashboard half of `GHStats.Config`: the fields the dashboard reads

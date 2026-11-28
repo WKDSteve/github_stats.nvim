@@ -112,8 +112,8 @@ which resolves to the *user's own* `stdpath("config")` directory.
   handed to `pdfport.create()` are asserted, the PDF itself is not: producing
   one needs pandoc plus a TeX engine as real external processes.
 - **`integrations/menu`'s rendering** — the item list and every callback are
-  covered; opening a menu needs `nvzone/menu` (a soft dependency that is not
-  a CI checkout), and `ui.contextmenu` owns that path anyway.
+  covered; opening the menu is `ui.contextmenu`'s path, tested
+  there.
 
 ## Bugs this suite found, now fixed
 

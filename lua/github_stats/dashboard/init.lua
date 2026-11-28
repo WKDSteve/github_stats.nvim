@@ -359,7 +359,7 @@ function M.open(force_refresh)
   -- Setup keymaps
   keymaps.setup_keymaps(buf)
 
-  -- Setup right-click context menu (nvzone/menu, soft dependency). Trigger is
+  -- Setup right-click context menu (`ui.contextmenu`). Trigger is
   -- bound unconditionally; github_stats.integrations.menu.items() self-gates
   -- on dashboard.menu.enable, so a disabled config just yields an empty list
   -- and the bound keymap becomes a no-op.

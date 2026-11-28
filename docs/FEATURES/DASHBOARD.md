@@ -197,10 +197,10 @@ teardown path covers it and no timer can leak.
 ## Right-click context menu
 
 `github_stats.integrations.menu` (`M.items()`/`M.submenu()`) builds a
-`nvzone/menu`-shaped entry list one-to-one with the dashboard's own keymaps
+context-menu entry list one-to-one with the dashboard's own keymaps
 (`dashboard/actions.lua`), self-gated on selection state (e.g. "Show
 details"/"Export selected…" only appear with a repo selected) and on
 `dashboard.menu.enable` (default `true`). `dashboard/init.lua`'s `M.open`
 binds the trigger unconditionally via `ui.contextmenu.bind_buffer`
-(`<RightMouse>`, soft-requires `menu` at trigger time) — a disabled config
-or a missing `nvzone/menu` install both degrade to a no-op, never an error.
+(`<RightMouse>`, opened through `ui.contextmenu`) — a disabled config
+degrades to a no-op, never an error.

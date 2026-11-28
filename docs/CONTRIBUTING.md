@@ -45,7 +45,7 @@ rate limit; everything else reads the local store.
 | `lua/github_stats/dashboard/` | The interactive dashboard and its keys |
 | `lua/github_stats/bindings/` | The `:GithubStats` route tree and completion |
 | `lua/github_stats/config/` | Defaults, token resolution, `setup()` validation |
-| `lua/github_stats/integrations/` | Soft-dependency bridges (nvzone/menu) |
+| `lua/github_stats/integrations/` | Soft-dependency bridges (context-menu entries) |
 | `lua/github_stats/health.lua` | `:checkhealth github_stats` |
 | `docs/` | Everything the README links to |
 | `TESTS/` | The spec suite |

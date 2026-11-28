@@ -93,9 +93,8 @@ local DEFAULT_CONFIG = {
     sparkline_width = 24,
     render_debounce_ms = 50,
     theme = "default",
-    -- Right-click context menu (nvzone/menu, soft dependency; entries
-    -- provided by github_stats.integrations.menu). Off automatically when
-    -- nvzone/menu isn't installed -- this only controls whether the trigger
+    -- Right-click context menu (entries provided by
+    -- github_stats.integrations.menu). This only controls whether the trigger
     -- and entries are offered at all.
     menu = {
       enable = true,

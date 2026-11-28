@@ -56,7 +56,6 @@ REQUIREMENTS                                      *github_stats-requirements*
 
 Optional:~
 • pdfport.nvim for .pdf export
-• nvzone/menu for the dashboard's right-click menu
 
 Create token:~
   1. https://github.com/settings/tokens

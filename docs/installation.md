@@ -16,8 +16,7 @@
   `git` otherwise. Not needed with `storage = "local"`.
 
 Optional: [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim) for
-`.pdf` export, and [nvzone/menu](https://github.com/nvzone/menu) for the
-dashboard's right-click menu. Both degrade to a no-op when absent.
+`.pdf` export; it degrades to a no-op when absent.
 
 See [Preparation](configurations/PREPARATION.md) for a full walkthrough of creating a token, verifying `curl`, and testing token permissions.
 

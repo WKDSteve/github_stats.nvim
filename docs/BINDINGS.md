@@ -113,7 +113,7 @@ tied to the customizable action set above):
 | `gg` / `G` | Jump to first/last repository; `Ngg` / `NG` jumps to repository N (clamped) |
 | `<Esc>` | Quit dashboard (fixed fallback alongside `quit`) |
 | `<Left>` / `<Right>` / `<PageUp>` / `<PageDown>` / `<Home>` / `<End>` / `h` / `l` | Mapped to `<Nop>`: native cursor movement would race the dashboard's own selection state |
-| `<RightMouse>` | Open a context menu mirroring the keymaps above (`nvzone/menu`, soft dependency; `dashboard.menu.enable` to disable) — see [Right-Click Context Menu](dashboard.md#right-click-context-menu) |
+| `<RightMouse>` | Open a context menu mirroring the keymaps above (`ui.contextmenu`; `dashboard.menu.enable` to disable) — see [Right-Click Context Menu](dashboard.md#right-click-context-menu) |
 
 ---
 

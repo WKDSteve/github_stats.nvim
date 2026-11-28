@@ -317,16 +317,15 @@ rejected there as too aggressive — `0` is the only way to switch it off.
 
 ## Right-Click Context Menu
 
-The dashboard buffer binds `<RightMouse>` to a context menu (via
-[nvzone/menu](https://github.com/nvzone/menu), a soft dependency) mirroring
+The dashboard buffer binds `<RightMouse>` to a context menu (drawn by
+`ui.contextmenu`) mirroring
 the keyboard reference above one-to-one: Show details, Cycle sort, Cycle
 time range, Custom time range…, Maximum time range, Refresh dashboard,
 Force-refresh all/selected, Export selected…. Right-click never offers
 anything the keyboard doesn't already provide — it's just another way to
 reach the same actions.
 
-If `nvzone/menu` isn't installed, right-clicking does nothing (one
-`:messages` notice per session, not an error). Set `dashboard.menu.enable =
+Set `dashboard.menu.enable =
 false` to disable the trigger and entries entirely:
 
 ```lua
@@ -366,7 +365,7 @@ require("github_stats").setup({
     time_range = "30d",   -- "7d"/"30d"/"90d"/"max"/"all" or any T-prompt expression
     theme = "default", -- Reserved for future use
     menu = {
-      enable = true, -- right-click context menu (nvzone/menu, soft dependency)
+      enable = true, -- right-click context menu (`ui.contextmenu`)
     },
     keybindings = {
       navigate_down = "j",

@@ -1,5 +1,5 @@
 ---@module 'github_stats.integrations.menu'
----@brief Context-menu entries for nvzone/menu (soft, opt-in integration).
+---@brief Context-menu entries (soft, opt-in integration).
 ---@description
 --- github_stats.nvim "owns" the dashboard buffer/window it creates, so this
 --- ships both the item builder (this file) and the mouse trigger (wired in
@@ -15,7 +15,7 @@
 --- unconditionally.
 --- >
 ---   local items = require("github_stats.integrations.menu").items()
----   require("menu").open(items, { mouse = true })
+---   require("ui.contextmenu").open(items)
 --- <
 
 local contextmenu = require("ui.contextmenu")
