@@ -24,10 +24,9 @@
 
 > Part of the [wkd](https://wkdsteve.github.io/wkd/) family — see this plugin's [page](https://wkdsteve.github.io/wkd/p/github_stats/) on the site.
 
-GitHub keeps clones, views, referrers and paths for **fourteen days** and then
-throws them away. This plugin collects them in the background before that
-happens, analyses the history it builds, and exports it — all from inside
-Neovim.
+Collects the traffic data GitHub keeps for only fourteen days (clones, views,
+referrers and paths) in the background, builds a history from it, analyses it
+and exports it, from inside Neovim.
 
 By default the collecting is not even done by your editor: on the first start a
 short guide sets up a **private data repository** whose GitHub Actions workflow
