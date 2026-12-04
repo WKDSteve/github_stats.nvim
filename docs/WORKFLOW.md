@@ -1,9 +1,8 @@
 # Workflow — getting real use out of github_stats.nvim day to day
 
 Every feature here is documented on its own elsewhere (`docs/FEATURES/`,
-`docs/commands.md`, `docs/dashboard.md`). This is the different
-question: once several features exist, *how do they actually combine* into
-a routine worth running regularly, and which combinations trip people up.
+`docs/commands.md`, `docs/dashboard.md`). This page shows how they are used
+together as a regular routine, and which combinations cause problems.
 
 ## First session: the guide, then `:checkhealth`
 
