@@ -108,7 +108,7 @@ local function describe_span(stats_by_repo)
       -- (and "N/A" when it has files but none in range) -- taking the former at
       -- face value made the header claim "Range:30d (2026-07-25 -> 2026-08-24,
       -- 31 days)" for a repository with nothing in it. The breakdown is the
-      -- honest witness: empty means this repository saw no days.
+      -- accurate witness: empty means this repository saw no days.
       if has_days(aggregated) then
         local from, to = aggregated.period_start, aggregated.period_end
         if from and from ~= "N/A" and (not earliest or from < earliest) then
