@@ -197,5 +197,5 @@ exists (guarding on `is_closing()`), then clears the upvalue so a later
   the deferred first one.
 - The discovered-repos cache is **in-memory only**, not persisted to
   `config.json` or disk. It is rebuilt from scratch on every cycle (including
-  the first one after a restart), by design — the whole point is that it
+  the first one after a restart), by design, so it
   never needs manual maintenance.
