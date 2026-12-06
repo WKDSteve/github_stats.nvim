@@ -133,7 +133,7 @@ describe("github_stats.statusline", function()
   end)
 
   it("keeps serving the cached count for the TTL window instead of re-querying", function()
-    -- The whole point of `count_cache` (keyed by slug, 60s TTL): a
+    -- The point of `count_cache` (keyed by slug, 60s TTL): a
     -- statusline redraws many times a second, and `views_this_week` must
     -- not turn that into a query per redraw. Nothing here exercised the
     -- cache-hit branch before -- `before_each`/`after_each` both call
