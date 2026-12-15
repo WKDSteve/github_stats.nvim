@@ -236,10 +236,10 @@ describe("health", function()
   end)
 
   describe("remote mode", function()
-    local real_remote, stub_lock, stub_stray, stub_stray_err
+    local real_remote, stub_lock, stub_stray, stub_stray_err, stub_copy
 
     before_each(function()
-      stub_lock, stub_stray, stub_stray_err = nil, { identical = {}, differing = {} }, nil
+      stub_lock, stub_stray, stub_stray_err, stub_copy = nil, { identical = {}, differing = {} }, nil, nil
       real_remote = package.loaded["github_stats.remote"]
       package.loaded["github_stats.remote"] = {
         active = function()
@@ -257,6 +257,9 @@ describe("health", function()
         end,
         index_lock = function()
           return stub_lock
+        end,
+        shadow = function()
+          return stub_copy
         end,
         stray_files = function()
           return stub_stray, stub_stray_err
@@ -292,6 +295,13 @@ describe("health", function()
       health_mod.check()
       assert.is_false(reported("warn", "block the next pull"))
       assert.is_false(reported("warn", "git lock"))
+      assert.is_false(reported("warn", "private copy"))
+    end)
+
+    it("warns about a clone an app's private copy overlays, and names the copy", function()
+      stub_copy = "C:/Users/x/AppData/Local/Packages/Claude_x/LocalCache/Local/nvim-data/github_stats.nvim-vault"
+      health_mod.check()
+      assert.is_true(reported("warn", "the clone is overlaid by an app's private copy: " .. stub_copy))
     end)
 
     it("warns about a clone the next pull cannot fast-forward: stray files, a left lock", function()

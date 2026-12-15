@@ -312,6 +312,43 @@ function M.index_lock(s)
   return vim.uv.fs_stat(path) and path or nil
 end
 
+---A private copy of the clone that a packaged Windows app (the Claude desktop app) keeps for the processes it
+---starts: new files they write below `%LOCALAPPDATA%` land in `%LOCALAPPDATA%\Packages\<app>\LocalCache\Local\...`
+---instead, and they see that copy laid over the real folder. Such a process sees the copy's old `.git` together with
+---the real clone's newer files, which then look untracked. Nil when there is none (always off Windows).
+---@param s GHStats.Storage
+---@return string|nil copy the shadowing clone's folder
+function M.shadow(s)
+  local base = vim.env.LOCALAPPDATA
+  if not base or base == "" then
+    return nil
+  end
+  base = vim.fs.normalize(base)
+  local dir = vim.fs.normalize(s.dir)
+  local prefix = base:lower() .. "/"
+  if dir:lower():sub(1, #prefix) ~= prefix then
+    return nil
+  end
+  local rel = dir:sub(#prefix + 1)
+  for _, pkg in ipairs(vim.fn.glob(base .. "/Packages/*", false, true)) do
+    local copy = vim.fs.normalize(pkg) .. "/LocalCache/Local/" .. rel
+    if vim.uv.fs_stat(copy .. "/.git") then
+      return copy
+    end
+  end
+  return nil
+end
+
+---@param s GHStats.Storage
+---@param copy string
+---@return string
+local function shadow_reason(s, copy)
+  return (
+    "%s is overlaid by an app's private copy (%s): this process sees that copy's old git state, so it does not "
+    .. "pull; move the copy away (it holds nothing the data repository lacks once its commits are pushed)"
+  ):format(s.dir, copy)
+end
+
 ---@param paths string[]
 ---@return string
 local function some(paths)
@@ -346,6 +383,11 @@ function M.pull(s, on_done)
     end)
   end
   pull(function(pull_err)
+    -- Under an app's private copy the "untracked" files are the real clone's own: removing them would damage it.
+    local copy = M.shadow(s)
+    if copy then
+      return on_done(false, ("%s\n(%s)"):format(pull_err, shadow_reason(s, copy)), false)
+    end
     classify_stray(runner(s, true), function(stray, err)
       if not stray then
         return on_done(false, ("%s\n(could not compare the untracked files with origin: %s)"):format(pull_err, err), false)
@@ -590,6 +632,13 @@ function M.sync(on_done, quiet)
     if not quiet then
       config.notify("[github-stats] " .. reason, "warn")
     end
+    finish(false, reason, false)
+    return
+  end
+  local copy = M.shadow(s)
+  if copy then
+    local reason = shadow_reason(s, copy)
+    config.notify("[github-stats] " .. reason, "warn")
     finish(false, reason, false)
     return
   end

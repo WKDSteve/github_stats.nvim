@@ -606,6 +606,74 @@ describe("remote", function()
         assert.equals(1, vim.fn.filereadable(tmp .. "/vault/notes.txt"))
       end)
 
+      describe("overlaid by an app's private copy (the Claude app's AppData redirection)", function()
+        local saved_base, copy, pulls
+
+        before_each(function()
+          saved_base = vim.env.LOCALAPPDATA
+          -- The clone lies below LOCALAPPDATA, and a packaged app keeps its own copy of it with an older .git.
+          vim.env.LOCALAPPDATA = tmp
+          copy = tmp .. "/Packages/Some.App_abc123/LocalCache/Local/vault"
+          vim.fn.mkdir(copy .. "/.git", "p")
+          pulls = 0
+          local git_client = remote.git
+          remote.git = setmetatable({
+            pull_async = function(...)
+              pulls = pulls + 1
+              return git_client.pull_async(...)
+            end,
+          }, { __index = git_client })
+        end)
+
+        after_each(function()
+          vim.env.LOCALAPPDATA = saved_base
+        end)
+
+        it("is found below LOCALAPPDATA in any letter case, and only there", function()
+          local s = remote.current() --[[@as GHStats.Storage]]
+          assert.equals(copy, remote.shadow(s))
+          if vim.fn.has("win32") == 1 then
+            -- Windows paths ignore case: the clone's own spelling of the folder still finds the copy
+            assert.truthy(remote.shadow(vim.tbl_extend("force", s, { dir = s.dir:upper() })))
+          end
+          assert.is_nil(remote.shadow(vim.tbl_extend("force", s, { dir = tmp .. "/elsewhere" })))
+          vim.env.LOCALAPPDATA = nil
+          assert.is_nil(remote.shadow(s))
+        end)
+
+        it("refuses to sync: no pull, nothing removed, and says which copy", function()
+          local result = sync()
+          assert.is_false(result.ok)
+          assert.matches("private copy", result.err)
+          assert.truthy(result.err:find(copy, 1, true))
+          assert.equals(0, pulls)
+          assert.equals(1, vim.fn.filereadable(tmp .. "/vault/data/me_x/clones/a.json"))
+          local said = table.concat(
+            vim.tbl_map(function(n)
+              return n.level .. " " .. n.msg
+            end, notes),
+            "|"
+          )
+          assert.matches("warn %[github%-stats%] .*private copy", said)
+        end)
+
+        it("never heals under it, even when the pull is started directly: the files are the real clone's", function()
+          local result
+          remote.pull(remote.current() --[[@as GHStats.Storage]], function(ok, err)
+            result = { ok = ok, err = err }
+          end)
+          vim.wait(30000, function()
+            return result ~= nil
+          end, 20)
+          assert(result, "pull never answered")
+          assert.is_false(result.ok)
+          assert.matches("private copy", result.err)
+          assert.equals(1, pulls)
+          assert.equals(1, vim.fn.filereadable(tmp .. "/vault/data/me_x/clones/a.json"))
+          assert.equals(1, vim.fn.filereadable(tmp .. "/vault/data/me_x/clones/b.json"))
+        end)
+      end)
+
       it("only reports an index lock a killed git left, and removes nothing", function()
         vim.fn.delete(tmp .. "/vault/data", "rf")
         vim.fn.writefile({}, tmp .. "/vault/.git/index.lock")

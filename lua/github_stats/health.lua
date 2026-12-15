@@ -499,6 +499,13 @@ function M.check()
         health.ok(("its workflow runs github_stats.nvim and lib.nvim at %s"):format(ref))
       end
       -- A clone the next pull cannot fast-forward shows old data without saying so.
+      local copy = remote.shadow(current)
+      if copy then
+        health.warn(("the clone is overlaid by an app's private copy: %s"):format(copy), {
+          "Processes of that app (a Neovim in the Claude app's terminal) see its old git state and do not pull",
+          "Move the copy out of the Packages folder; the real clone stays as it is",
+        })
+      end
       local lock = remote.index_lock(current)
       if lock then
         health.warn(("the clone has a git lock: %s"):format(lock), {
