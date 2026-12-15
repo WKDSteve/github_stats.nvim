@@ -205,14 +205,181 @@ end
 ---The git client of the clone: `lib.nvim.git` (its network verbs never wait for a password prompt). Specs replace it.
 M.git = require("lib.nvim.git")
 
+---What `git pull --ff-only` says when files it would check out already lie in the tree, untracked.
+M.UNTRACKED_BLOCK = "untracked working tree files would be overwritten"
+
+---@param out string|nil git output separated by NUL bytes
+---@return string[]
+local function split_z(out)
+  local items = {}
+  for item in (out or ""):gmatch("([^%z]+)") do
+    items[#items + 1] = item
+  end
+  return items
+end
+
+---The untracked files that also exist in the upstream's tree: the ones a fast-forward would have to overwrite.
+---@param untracked_z string output of `ls-files --others --exclude-standard -z`
+---@param tree_z string output of `ls-tree -r -z --full-tree @{upstream}`
+---@return string[] paths in the order git listed them as untracked
+---@return table<string, string> blobs path -> the upstream's blob id
+function M.blocking_paths(untracked_z, tree_z)
+  local blobs = {}
+  for entry in (tree_z or ""):gmatch("([^%z]+)") do
+    local kind, id, path = entry:match("^%d+ (%a+) (%x+)\t(.+)$")
+    if kind == "blob" then
+      blobs[path] = id
+    end
+  end
+  local paths = {}
+  for _, path in ipairs(split_z(untracked_z)) do
+    if blobs[path] then
+      paths[#paths + 1] = path
+    end
+  end
+  return paths, blobs
+end
+
+---@alias GHStats.GitRunner fun(args: string[], input: string|nil, on_done: fun(res: Lib.Git.RunResult))
+
+---Sort the untracked files in the way of the upstream into those byte-identical with it (left by an interrupted
+---checkout of the very same commit) and those that differ. Only reads; `run` decides sync or async.
+---@param run GHStats.GitRunner
+---@param on_done fun(stray: { identical: string[], differing: string[] }|nil, err: string|nil)
+---@return nil
+local function classify_stray(run, on_done)
+  run({ "ls-files", "--others", "--exclude-standard", "-z" }, nil, function(ls)
+    if not ls.ok then
+      return on_done(nil, proc.reason(ls))
+    end
+    run({ "ls-tree", "-r", "-z", "--full-tree", "@{upstream}" }, nil, function(tree)
+      if not tree.ok then
+        return on_done(nil, proc.reason(tree))
+      end
+      local paths, blobs = M.blocking_paths(ls.stdout or "", tree.stdout or "")
+      if #paths == 0 then
+        return on_done({ identical = {}, differing = {} })
+      end
+      -- hash-object runs the same filters a checkout would (line endings), so an untouched checkout hashes equal.
+      run({ "hash-object", "--stdin-paths" }, table.concat(paths, "\n") .. "\n", function(hashed)
+        if not hashed.ok then
+          return on_done(nil, proc.reason(hashed))
+        end
+        local ids = vim.split(vim.trim(hashed.stdout or ""), "%s+", { trimempty = true })
+        local stray = { identical = {}, differing = {} }
+        for i, path in ipairs(paths) do
+          local bucket = ids[i] == blobs[path] and stray.identical or stray.differing
+          bucket[#bucket + 1] = path
+        end
+        on_done(stray)
+      end)
+    end)
+  end)
+end
+
+---@param s GHStats.Storage
+---@param async boolean
+---@return GHStats.GitRunner
+local function runner(s, async)
+  return function(args, input, on_done)
+    local opts = { dir = s.dir, timeout_ms = 60000, read_only = true, input = input }
+    if async then
+      M.git.run_async(args, opts, on_done)
+    else
+      on_done(M.git.run(args, opts))
+    end
+  end
+end
+
+---The untracked files in the clone that stand in the way of a fast-forward to the upstream, sorted into those
+---identical with it and those that differ. Blocks (`:checkhealth`).
+---@param s GHStats.Storage
+---@return { identical: string[], differing: string[] }|nil stray
+---@return string|nil err
+function M.stray_files(s)
+  local result, failure
+  classify_stray(runner(s, false), function(stray, err)
+    result, failure = stray, err
+  end)
+  return result, failure
+end
+
+---The index lock a killed git leaves behind, nil when there is none.
+---@param s GHStats.Storage
+---@return string|nil path
+function M.index_lock(s)
+  local path = s.dir .. "/.git/index.lock"
+  return vim.uv.fs_stat(path) and path or nil
+end
+
+---@param paths string[]
+---@return string
+local function some(paths)
+  local shown = vim.list_slice(paths, 1, 3)
+  return table.concat(shown, ", ") .. (#paths > #shown and (", ... (%d more)"):format(#paths - #shown) or "")
+end
+
 ---Pull the data repository (fast-forward only: the workflow is the only writer of `data/`).
+---
+---A pull killed while it checks out (its timeout, Neovim closing) leaves part of the new commit's files in the tree,
+---untracked, with HEAD still on the old commit; every later pull then stops at "untracked working tree files would be
+---overwritten". When every such file is byte-identical with the upstream's, they are removed and the pull runs once
+---more; if any differs, nothing is removed and the error names them. A stale `index.lock` is only reported.
 ---@param s GHStats.Storage
 ---@param on_done fun(ok: boolean, err: string|nil, changed: boolean)
 ---@return nil
 function M.pull(s, on_done)
-  M.git.pull_async({ dir = s.dir }, function(ok, err, changed)
-    -- `changed` is nil when git could not say (no HEAD before the pull): then the read memo is dropped anyway.
-    on_done(ok, err, ok and changed ~= false)
+  local function pull(retry)
+    M.git.pull_async({ dir = s.dir }, function(ok, err, changed)
+      if not ok and retry and tostring(err):find(M.UNTRACKED_BLOCK, 1, true) then
+        return retry(err)
+      end
+      if not ok and tostring(err):find("index.lock", 1, true) and M.index_lock(s) then
+        err = ("%s\n(if no git runs in %s, the lock was left by a killed git: remove %s by hand)"):format(
+          err,
+          s.dir,
+          M.index_lock(s)
+        )
+      end
+      -- `changed` is nil when git could not say (no HEAD before the pull): then the read memo is dropped anyway.
+      on_done(ok, err, ok and changed ~= false)
+    end)
+  end
+  pull(function(pull_err)
+    classify_stray(runner(s, true), function(stray, err)
+      if not stray then
+        return on_done(false, ("%s\n(could not compare the untracked files with origin: %s)"):format(pull_err, err), false)
+      end
+      if #stray.differing == 0 and #stray.identical == 0 then
+        return on_done(false, pull_err, false)
+      end
+      if #stray.differing > 0 then
+        return on_done(
+          false,
+          ("%s\n%d untracked file(s) in %s differ from origin, nothing removed: %s"):format(
+            pull_err,
+            #stray.differing,
+            s.dir,
+            some(stray.differing)
+          ),
+          false
+        )
+      end
+      for _, path in ipairs(stray.identical) do
+        local removed, why = os.remove(s.dir .. "/" .. path)
+        if not removed then
+          return on_done(false, ("%s\n(could not remove %s: %s)"):format(pull_err, path, tostring(why)), false)
+        end
+      end
+      require("github_stats.config").notify(
+        ("[github-stats] Removed %d untracked file(s) in %s identical with origin (left by an interrupted pull)"):format(
+          #stray.identical,
+          s.dir
+        ),
+        "info"
+      )
+      pull(nil)
+    end)
   end)
 end
 

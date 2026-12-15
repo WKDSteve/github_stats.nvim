@@ -236,9 +236,10 @@ describe("health", function()
   end)
 
   describe("remote mode", function()
-    local real_remote
+    local real_remote, stub_lock, stub_stray, stub_stray_err
 
     before_each(function()
+      stub_lock, stub_stray, stub_stray_err = nil, { identical = {}, differing = {} }, nil
       real_remote = package.loaded["github_stats.remote"]
       package.loaded["github_stats.remote"] = {
         active = function()
@@ -253,6 +254,12 @@ describe("health", function()
         COLLECT_REF = "collect-2026.11.14",
         workflow_outdated = function()
           return true, "main"
+        end,
+        index_lock = function()
+          return stub_lock
+        end,
+        stray_files = function()
+          return stub_stray, stub_stray_err
         end,
       }
       package.loaded["github_stats.health"] = nil
@@ -279,6 +286,30 @@ describe("health", function()
       assert.is_true(reported("ok", "remote mode: data repository me/data"))
       -- an older pin still collects: info, not warn
       assert.is_true(reported("info", "its workflow runs github_stats.nvim at main"))
+    end)
+
+    it("says nothing about a clone the next pull can fast-forward", function()
+      health_mod.check()
+      assert.is_false(reported("warn", "block the next pull"))
+      assert.is_false(reported("warn", "git lock"))
+    end)
+
+    it("warns about a clone the next pull cannot fast-forward: stray files, a left lock", function()
+      stub_lock = tmp_dir .. "/vault/.git/index.lock"
+      stub_stray = { identical = { "data/a.json", "data/b.json" }, differing = {} }
+      health_mod.check()
+      assert.is_true(reported("warn", "2 untracked file(s) in the clone block the next pull; they are identical"))
+      assert.is_true(reported("warn", "the clone has a git lock: " .. stub_lock))
+
+      report = {}
+      stub_lock, stub_stray = nil, { identical = { "data/a.json" }, differing = { "data/b.json" } }
+      health_mod.check()
+      assert.is_true(reported("warn", "1 untracked file(s) in the clone differ from origin"))
+
+      report = {}
+      stub_stray, stub_stray_err = nil, "no upstream"
+      health_mod.check()
+      assert.is_true(reported("info", "could not compare the clone's untracked files with origin: no upstream"))
     end)
   end)
 

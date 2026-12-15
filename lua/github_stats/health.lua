@@ -498,6 +498,27 @@ function M.check()
       elseif ref then
         health.ok(("its workflow runs github_stats.nvim and lib.nvim at %s"):format(ref))
       end
+      -- A clone the next pull cannot fast-forward shows old data without saying so.
+      local lock = remote.index_lock(current)
+      if lock then
+        health.warn(("the clone has a git lock: %s"):format(lock), {
+          "Left by a git that was killed: if no git runs in the clone, remove the file by hand",
+        })
+      end
+      local stray, stray_err = remote.stray_files(current)
+      if not stray then
+        health.info(("could not compare the clone's untracked files with origin: %s"):format(tostring(stray_err)))
+      elseif #stray.differing > 0 then
+        health.warn(("%d untracked file(s) in the clone differ from origin and block the next pull"):format(#stray.differing), {
+          ("Move them out of %s, then :GithubStats sync"):format(current.dir),
+          "First: " .. stray.differing[1],
+        })
+      elseif #stray.identical > 0 then
+        health.warn(
+          ("%d untracked file(s) in the clone block the next pull; they are identical with origin"):format(#stray.identical),
+          { "Left by an interrupted pull: :GithubStats sync removes them and pulls again" }
+        )
+      end
     elseif status == "local" then
       health.ok("local mode: this Neovim fetches into its own folder")
     -- Neither state needs the user to act (UI-57): the clone happens by itself, and until the guide has run the

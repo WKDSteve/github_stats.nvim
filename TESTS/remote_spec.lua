@@ -538,6 +538,87 @@ describe("remote", function()
       assert.is_false(second.changed)
     end)
 
+    describe("a clone an interrupted pull left untracked files in", function()
+      local saved_env, real_notify, notes
+
+      before_each(function()
+        -- The plugin's own git calls inherit the process environment: the fixture's empty config, not the machine's.
+        saved_env = { vim.env.GIT_CONFIG_GLOBAL, vim.env.GIT_CONFIG_NOSYSTEM }
+        vim.env.GIT_CONFIG_GLOBAL, vim.env.GIT_CONFIG_NOSYSTEM = env.GIT_CONFIG_GLOBAL, "1"
+        local config = require("github_stats.config")
+        real_notify, notes = config.notify, {}
+        config.notify = function(msg, level)
+          notes[#notes + 1] = { msg = msg, level = level }
+        end
+        -- The workflow's collect: two new data files on origin.
+        vim.fn.mkdir(tmp .. "/writer/data/me_x/clones", "p")
+        vim.fn.writefile({ '{"count":1}' }, tmp .. "/writer/data/me_x/clones/a.json")
+        vim.fn.writefile({ '{"count":2}' }, tmp .. "/writer/data/me_x/clones/b.json")
+        git({ "add", "data" }, tmp .. "/writer")
+        git({ "commit", "--quiet", "-m", "collect" }, tmp .. "/writer")
+        git({ "push", "--quiet", "origin", "HEAD:main" }, tmp .. "/writer")
+        -- What a pull killed while checking out leaves: origin fetched, HEAD unmoved, its files in the tree untracked.
+        git({ "fetch", "--quiet" }, tmp .. "/vault")
+        vim.fn.mkdir(tmp .. "/vault/data/me_x/clones", "p")
+        vim.fn.writefile({ '{"count":1}' }, tmp .. "/vault/data/me_x/clones/a.json")
+        vim.fn.writefile({ '{"count":2}' }, tmp .. "/vault/data/me_x/clones/b.json")
+      end)
+
+      after_each(function()
+        vim.env.GIT_CONFIG_GLOBAL, vim.env.GIT_CONFIG_NOSYSTEM = saved_env[1], saved_env[2]
+        require("github_stats.config").notify = real_notify
+      end)
+
+      it("removes them when every one is identical with origin, pulls again and says so", function()
+        local s = remote.current() --[[@as GHStats.Storage]]
+        local stray = assert(remote.stray_files(s))
+        assert.same({ "data/me_x/clones/a.json", "data/me_x/clones/b.json" }, stray.identical)
+        assert.same({}, stray.differing)
+
+        local result = sync()
+        assert.is_true(result.ok, result.err)
+        assert.is_true(result.changed)
+        -- tracked now: nothing untracked is left in the way
+        local after = assert(remote.stray_files(s))
+        assert.same({}, after.identical)
+        assert.equals('{"count":2}', vim.fn.readfile(tmp .. "/vault/data/me_x/clones/b.json")[1])
+        local said = vim.tbl_map(function(n)
+          return n.msg
+        end, notes)
+        assert.matches("Removed 2 untracked file%(s%)", table.concat(said, "|"))
+      end)
+
+      it("removes nothing when one of them differs, and names it", function()
+        vim.fn.writefile({ '{"count":99}' }, tmp .. "/vault/data/me_x/clones/b.json")
+        -- an untracked file origin does not have is no obstacle and stays out of the count
+        vim.fn.writefile({ "mine" }, tmp .. "/vault/notes.txt")
+        local s = remote.current() --[[@as GHStats.Storage]]
+        local stray = assert(remote.stray_files(s))
+        assert.same({ "data/me_x/clones/a.json" }, stray.identical)
+        assert.same({ "data/me_x/clones/b.json" }, stray.differing)
+
+        local result = sync()
+        assert.is_false(result.ok)
+        assert.matches("1 untracked file%(s%)", result.err)
+        assert.matches("data/me_x/clones/b.json", result.err, 1, true)
+        assert.equals(1, vim.fn.filereadable(tmp .. "/vault/data/me_x/clones/a.json"))
+        assert.equals('{"count":99}', vim.fn.readfile(tmp .. "/vault/data/me_x/clones/b.json")[1])
+        assert.equals(1, vim.fn.filereadable(tmp .. "/vault/notes.txt"))
+      end)
+
+      it("only reports an index lock a killed git left, and removes nothing", function()
+        vim.fn.delete(tmp .. "/vault/data", "rf")
+        vim.fn.writefile({}, tmp .. "/vault/.git/index.lock")
+        local s = remote.current() --[[@as GHStats.Storage]]
+        assert.equals(tmp .. "/vault/.git/index.lock", remote.index_lock(s))
+
+        local result = sync()
+        assert.is_false(result.ok)
+        assert.matches("remove .*index%.lock by hand", result.err)
+        assert.equals(1, vim.fn.filereadable(tmp .. "/vault/.git/index.lock"))
+      end)
+    end)
+
     it("reads the repository's name from the clone's origin when the state has none", function()
       local s = remote.resolve({}, {})
       assert.is_nil(s.repo)
