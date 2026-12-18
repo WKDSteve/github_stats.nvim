@@ -66,7 +66,9 @@ local function resolve_slug(dir)
   -- lib.nvim.git.remote's grammar handles gitlab.com/codeberg.org too, but
   -- this plugin only ever tracks github.com repos -- host is checked, the
   -- other two kinds fall through to `slug = false` same as any non-repo.
-  local url = git.remote_url("origin", { dir = dir })
+  -- `remote_url_fast` reads `.git/config`; git only runs where the file cannot say
+  -- (insteadOf, includes), so the first redraw per directory starts no process
+  local url = git.remote_url_fast("origin", { dir = dir })
   if url then
     local remote = git_remote.parse_remote(url)
     if remote and remote.host == "github.com" then

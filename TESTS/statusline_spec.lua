@@ -132,6 +132,32 @@ describe("github_stats.statusline", function()
     assert.is_true(text:find("42 views this week", 1, true) ~= nil, text)
   end)
 
+  it("resolves the slug from .git/config without starting git", function()
+    stub_query(7)
+    local repo = vim.fs.normalize(vim.fn.tempname())
+    vim.fn.mkdir(repo, "p")
+    vim.system({ "git", "-C", repo, "init", "-q" }):wait()
+    vim.system({ "git", "-C", repo, "remote", "add", "origin", "https://github.com/acme/widget.git" }):wait()
+    statusline.invalidate()
+
+    local git = require("lib.nvim.git")
+    local real = git.remote_url
+    local started = 0
+    git.remote_url = function(...)
+      started = started + 1
+      return real(...)
+    end
+    config.set_discovered_repos({ "acme/widget" })
+    local ok, text = pcall(statusline.status, buf_in(repo))
+    git.remote_url = real
+    config.set_discovered_repos({})
+    vim.fn.delete(repo, "rf")
+
+    assert.is_true(ok, tostring(text))
+    assert.equals(0, started)
+    assert.is_true(text:find("7 views this week", 1, true) ~= nil, text)
+  end)
+
   it("keeps serving the cached count for the TTL window instead of re-querying", function()
     -- The point of `count_cache` (keyed by slug, 60s TTL): a
     -- statusline redraws many times a second, and `views_this_week` must
