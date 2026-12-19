@@ -29,6 +29,7 @@
 local git = require("lib.nvim.git")
 local git_remote = require("lib.nvim.git.remote")
 
+---@class GHStats.Statusline : Lib.Statusline.Provider
 local M = {}
 
 --- How long a view count stays fresh, in seconds. GitHub's traffic API
