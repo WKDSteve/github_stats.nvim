@@ -40,28 +40,16 @@ end
 ---@param path string
 ---@return string|nil
 local function read_file(path)
-  local fd = io.open(path, "rb")
-  if not fd then
-    return nil
-  end
-  local text = fd:read("*a")
-  fd:close()
-  return text
+  return (require("lib.nvim.fs.read")(path))
 end
 
+---Atomic (a crash leaves the old or the new file, never half of one); creates the directory.
 ---@param path string
 ---@param text string
 ---@return boolean ok
 ---@return string|nil err
 local function write_file(path, text)
-  vim.fn.mkdir(vim.fs.dirname(path), "p")
-  local fd, err = io.open(path, "wb")
-  if not fd then
-    return false, err
-  end
-  fd:write(text)
-  fd:close()
-  return true, nil
+  return require("lib.nvim.fs.write.atomic")(path, text, { mkdirp = true, tag = "ghstats-tmp" })
 end
 
 ---Copy every file under `from` into `to` (not `.git`). Existing files in `to` are overwritten.

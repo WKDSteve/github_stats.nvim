@@ -765,6 +765,22 @@ describe("remote", function()
       assert.matches("me/data", table.concat(vim.fn.readfile(dir .. "/README.md"), "\n"))
     end)
 
+    it("writes through lib.nvim.fs.write.atomic and leaves no temp file next to the workflow", function()
+      local atomic = require("lib.nvim.fs.write.atomic")
+      local seen
+      package.loaded["lib.nvim.fs.write.atomic"] = function(path, content, opts)
+        seen = { path = path, mkdirp = opts and opts.mkdirp }
+        return atomic(path, content, opts)
+      end
+      local dir = tmp .. "/atomic"
+      local ok, err = require("github_stats.remote.create").write_workflow(dir, "me/data")
+      package.loaded["lib.nvim.fs.write.atomic"] = atomic
+      assert.is_true(ok, err)
+      assert.equals(dir .. "/.github/workflows/collect.yml", seen and seen.path)
+      assert.is_true(seen and seen.mkdirp)
+      assert.same({ "collect.yml" }, vim.fn.readdir(dir .. "/.github/workflows"))
+    end)
+
     it("refuses a name that is not owner/name", function()
       local ok, err = require("github_stats.remote.create").scaffold(tmp .. "/x", { repo = "data" })
       assert.is_false(ok)
