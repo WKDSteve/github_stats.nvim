@@ -343,6 +343,34 @@ describe("api", function()
       end
     end)
 
+    it("says beside the error text which status came, and whether the rate limit is the reason", function()
+      local function status(code, headers)
+        return { true, { status = code, status_text = "", headers = headers or {}, body = '{"message":"x"}' } }
+      end
+      for _, case in ipairs({
+        { status(404), { status = 404, rate_limited = false } },
+        { status(401), { status = 401, rate_limited = false } },
+        { status(403, { ["x-ratelimit-remaining"] = "4999" }), { status = 403, rate_limited = false } },
+        { status(403, { ["x-ratelimit-remaining"] = "0" }), { status = 403, rate_limited = true } },
+        { status(403, { ["retry-after"] = "60" }), { status = 403, rate_limited = true } },
+        { status(429), { status = 429, rate_limited = true } },
+        { { false, "Could not resolve host" }, {} },
+      }) do
+        responder = function()
+          return case[1][1], case[1][2]
+        end
+        local err, answer
+        api.fetch_metric_async("owner/repo", "clones", function(_, e, a)
+          err, answer = e, a
+        end)
+        wait_for(function()
+          return err ~= nil
+        end)
+        assert.is_string(err)
+        assert.same(case[2], answer)
+      end
+    end)
+
     it("reports a response without data as an error, never as a silent success", function()
       for name, response in pairs({
         ["empty body"] = { status = 200, body = "" },

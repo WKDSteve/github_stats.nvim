@@ -37,7 +37,11 @@ access) thus costs four extra attempts on its first day and afterwards only its 
 it never got any data; a success, also one of the dashboard's `f`, clears it. `last_fetch.json` holds the failures
 (`failed`: start of the last attempt and number of failures per repository), so all open Neovims and the CLI share
 them: an attempt is noted before it starts, and a second instance does not repeat it.
-A fetch in which nothing at all arrived (no network) does not count as the last one either: the next cycle tries again.
+A fetch in which nothing at all arrived does not count as the last one when the reason may be an outage: no network, a
+timeout, a rate limit, a 5xx, also a missing or rejected token (401). The next cycle tries everything again, so data flows
+as soon as the network or the token is back. When GitHub answered clearly for **every** repository (404, 403 without a rate
+limit, 410, 451, or a redirect because it was renamed), each counts as failed on its own and waits as described above. One
+doubtful error among them makes the whole fetch an outage.
 `fetcher.last_fetch_summary` records per-repo/metric
 errors, surfaced by `:GithubStats debug`. Manual fetches report live
 progress through the optional [`lib.nvim.progress`](https://github.com/WKDSteve/lib.nvim)
