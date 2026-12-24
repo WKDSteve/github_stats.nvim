@@ -732,6 +732,19 @@ describe("remote", function()
         git({ "pull", "--quiet", "origin", "main" }, tmp .. "/writer")
         assert.equals('{"repos":["me/a"]}', vim.trim(vim.fn.readfile(tmp .. "/writer/config.json")[1]))
       end)
+
+      it("stays readable when another machine changed the same line", function()
+        vim.fn.writefile({ '{"repos":["me/a"]}' }, tmp .. "/vault/config.json")
+        workflow_pushes("config.json", '{"repos":["me/b"]}')
+
+        local result = sync()
+
+        assert.is_false(result.ok)
+        assert.same({ '{"repos":["me/a"]}' }, vim.fn.readfile(tmp .. "/vault/config.json"))
+        assert.equals(0, vim.fn.isdirectory(tmp .. "/vault/.git/rebase-merge"))
+        local branch = vim.fn.readfile(tmp .. "/vault/.git/HEAD")[1]
+        assert.equals("ref: refs/heads/main", branch)
+      end)
     end)
   end)
 

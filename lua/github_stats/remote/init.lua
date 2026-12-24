@@ -441,7 +441,12 @@ local function commit_and_push(s, path, message, on_done)
   local function rebase_and_push()
     git.run_async({ "pull", "--rebase", "--quiet" }, opts, function(rebase)
       if not rebase.ok then
-        return failed(rebase)
+        -- A conflict stops the rebase half way: detached, with conflict markers in config.json, which the plugin then
+        -- cannot read. Back to the own commit; without a rebase in progress this only says so.
+        git.run_async({ "rebase", "--abort" }, opts, function()
+          failed(rebase)
+        end)
+        return
       end
       git.push_async({ dir = s.dir }, function(ok, err)
         on_done(ok, err, ok)
