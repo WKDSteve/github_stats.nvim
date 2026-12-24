@@ -358,7 +358,9 @@ end
 ---@return number?
 local function load_last_run()
   local data = require("lib.nvim.fs.json").read(get_last_run_path())
-  return data and data.timestamp
+  local timestamp = type(data) == "table" and data.timestamp
+  -- No number, or a stamp from the future (the clock was set back): as if it never ran.
+  return type(timestamp) == "number" and timestamp <= os.time() and timestamp or nil
 end
 
 ---@internal
