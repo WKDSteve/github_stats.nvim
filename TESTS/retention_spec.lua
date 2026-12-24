@@ -518,6 +518,19 @@ describe("retention scheduling", function()
       assert.equals(3, seen.cutoff_days)
       assert.equals(4, seen.prune_days)
     end)
+
+    it("runs when the stamp lies in the future (the clock was set back)", function()
+      require("lib.nvim.fs.json").write(last_run_path(), { timestamp = os.time() + 400 * 86400 })
+
+      assert.is_not_nil(retention.maybe_run_all())
+    end)
+
+    it("runs when the stamp is no number, instead of raising at the end of every fetch", function()
+      vim.fn.mkdir(tmp_dir, "p")
+      vim.fn.writefile({ '{"timestamp":null}' }, last_run_path())
+
+      assert.is_not_nil(retention.maybe_run_all())
+    end)
   end)
 
   describe("format_bytes", function()
