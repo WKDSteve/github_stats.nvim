@@ -46,6 +46,6 @@ read more. How to use the commands is in [commands.md](commands.md).
 | Term | Meaning here | More |
 | --- | --- | --- |
 | **lib.nvim** | Shared base of the plugins of this family: command layer, notifications, file writes, progress. | [lib.nvim](https://github.com/WKDSteve/lib.nvim) |
-| **ui.nvim** | Required. Its note popups (`ui.kit.note`) show command results, and its context menu (`ui.contextmenu`) is the right-click menu of the dashboard. | [ui.nvim](https://github.com/WKDSteve/ui.nvim) |
+| **ui.nvim** | Required. It draws the note popups with command results (`ui.kit.note`), the dashboard's right-click menu (`ui.contextmenu`) and the plugin's questions. | [ui.nvim](https://github.com/WKDSteve/ui.nvim) |
 | **testing.nvim** | Test runner of this family; runs the specs headless. | [testing.nvim](https://github.com/WKDSteve/testing.nvim) |
 | **pdfport.nvim** | Optional. With it, `:GithubStats export` can write a PDF. | [EXPORT.md](FEATURES/EXPORT.md) |
