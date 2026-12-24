@@ -71,8 +71,8 @@ local CANCEL, OVERWRITE = "Cancel", "Overwrite"
 
 ---@internal
 ---Run `write` at once when there is no file at `path` or with `force`, else after the user agreed to replace it.
----Without a UI an existing file is kept and named. `write` gets the absolute path that was asked about, so a `:cd`
----during the question does not move the target; its data must be read already.
+---Without a UI an existing file is kept and named. `write` gets the resolved path; after a question the absolute one
+---that was asked about, so a `:cd` during the question does not move the target. Its data must be read already.
 ---@param path string Output path (not yet expanded)
 ---@param force boolean|nil
 ---@param write fun(path: string)
@@ -81,7 +81,7 @@ local function guard_existing(path, force, write)
   local resolved = expand_path(path)
   local stat = not force and vim.uv.fs_stat(resolved) or nil
   if not stat or stat.type ~= "file" then
-    write(path)
+    write(resolved)
     return
   end
   local absolute = vim.fn.fnamemodify(resolved, ":p")
@@ -148,7 +148,7 @@ function M.execute(args)
   ---@param export_err string?
   local function report(ok, export_err)
     if ok then
-      config.notify(str_format("[github-stats] Exported to: %s", expand_path(filepath)), "info")
+      config.notify(str_format("[github-stats] Exported to: %s", filepath), "info")
     else
       config.notify(str_format("[github-stats] Export failed: %s", export_err), "error")
     end
@@ -159,7 +159,9 @@ function M.execute(args)
   local function write_report(writers)
     guard_existing(filepath, args.bang, function(path)
       filepath = path
-      write_as(format, report, writers)
+      export.at(path, function()
+        write_as(format, report, writers)
+      end)
     end)
   end
 

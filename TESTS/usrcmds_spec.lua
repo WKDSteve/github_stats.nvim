@@ -138,6 +138,9 @@ describe("usrcmds", function()
       end
     end
     stub("github_stats.export", {
+      at = function(_, write)
+        write()
+      end,
       export_daily_csv = record_export("export_daily_csv"),
       export_combined_csv = record_export("export_combined_csv"),
       export_markdown = record_export("export_markdown"),

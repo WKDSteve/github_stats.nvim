@@ -15,7 +15,17 @@ local fn = vim.fn
 -- argtype expansion), and vim.fn.expand() runs a backtick span through
 -- &shell and resolves Vim specials (%, #, <cfile>, ...) besides. Only ~/env
 -- expansion is wanted here (SEC-34).
-local expand = require("lib.nvim.cross.fs.expand_path")
+local expand_path = require("lib.nvim.cross.fs.expand_path")
+
+---The finished path `M.at` is writing to.
+---@type string|nil
+local finished
+
+---@param filepath string
+---@return string
+local function expand(filepath)
+  return filepath == finished and filepath or expand_path(filepath)
+end
 local str_format = string.format
 local tbl_insert, tbl_concat = table.insert, table.concat
 
@@ -81,6 +91,19 @@ local function write_lines(filepath, lines)
   end
 
   return true, nil
+end
+
+---Run `write`, in which the exporters take `path` as it is: a "$NAME" in a path that was resolved already is a name.
+---@param path string
+---@param write fun()
+---@return nil
+function M.at(path, write)
+  finished = path
+  local ok, err = pcall(write)
+  finished = nil
+  if not ok then
+    error(err, 0)
+  end
 end
 
 ---True when pdfport.nvim is installed and can create a PDF from Markdown.
