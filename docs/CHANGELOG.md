@@ -30,7 +30,7 @@ documented as part of the features they affect in
   unfinished one in the archive. Days past the 1000th of the archive are counted.
 - **Fetching no longer stops silently**: a broken `last_fetch.json`/`last_retention.json`, or one from the future after a
   wrong clock, no longer blocks it; a fetch that got nothing (no network) is tried again at the next cycle;
-  `fetch_interval_hours = 0` keeps the recurring cycle; a failed discovery keeps the watched repositories; an answer
+  `fetch_interval_hours = 0` keeps the recurring cycle (hourly); a failed discovery keeps the watched repositories; an answer
   without data is reported as an error.
 - **Remote mode**: a `config.json` that could not be pushed is pushed by the next sync; a conflict in it no longer leaves
   the clone in half a rebase; a data repository that could not be created is not taken for one in use.

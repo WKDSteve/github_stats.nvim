@@ -74,7 +74,10 @@ Two guards, then two actions:
 ```lua
 local function poll_interval_ms(cfg)
   local interval_hours = (cfg and cfg.fetch_interval_hours) or 24
-  local minutes = math.min(60, interval_hours * 60)
+  if interval_hours <= 0 then
+    interval_hours = 1
+  end
+  local minutes = math.max(1, math.min(60, interval_hours * 60))
   return math.floor(minutes * 60 * 1000)
 end
 ```
@@ -90,8 +93,9 @@ fetch_interval_hours * 60)` minutes. It controls how often the plugin
 `fetch_interval_hours = 24`, that means: check every 60 minutes whether 24h
 have passed, so a fetch that becomes due mid-session lands within an hour
 instead of waiting for the next restart. If `fetch_interval_hours` is
-smaller than 1, the check cadence shrinks to match it — there is no point
-checking less often than the thing being checked for.
+smaller than 1, the check cadence shrinks to match it, down to one minute —
+there is no point checking less often than the thing being checked for. With
+`0`, where a fetch is always due, the cycle runs (and fetches) hourly.
 
 ## `run_cycle()`
 

@@ -186,8 +186,16 @@ describe("background", function()
       assert.is_false(first_timer.stopped)
     end)
 
-    it("keeps repeating with a fetch interval of 0", function()
+    it("repeats hourly with a fetch interval of 0, where every cycle fetches", function()
       config.init({ config_dir = tmp_dir, repos = { "owner/alpha" }, fetch_interval_hours = 0 })
+
+      start_captured()
+
+      assert.equals(60 * 60 * 1000, timers[1].started.repeat_ms)
+    end)
+
+    it("does not repeat more often than every minute", function()
+      config.init({ config_dir = tmp_dir, repos = { "owner/alpha" }, fetch_interval_hours = 0.001 })
 
       start_captured()
 

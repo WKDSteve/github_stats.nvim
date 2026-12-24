@@ -113,8 +113,12 @@ local function poll_interval_ms(cfg)
     return math.floor(s.pull_interval_minutes * 60 * 1000)
   end
   local interval_hours = (cfg and cfg.fetch_interval_hours) or 24
-  -- At least a minute: 0 ("always due") made a timer without a repeat, so the background cycle ran once and never
-  -- again, and a negative or tiny number one that never or constantly fires.
+  -- 0 or less ("always due") made a timer without a repeat, so the background cycle ran once and never again. It fetches
+  -- in every cycle, so the cycle is the hourly one: every minute would use up GitHub's limit of 5000 requests an hour
+  -- with some 20 repositories and store as many files. A tiny number is taken as given, down to a minute.
+  if interval_hours <= 0 then
+    interval_hours = 1
+  end
   local minutes = math.max(1, math.min(60, interval_hours * 60))
   return math.floor(minutes * 60 * 1000)
 end
