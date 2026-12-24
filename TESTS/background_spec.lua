@@ -185,6 +185,14 @@ describe("background", function()
       assert.equals(0, #timers)
       assert.is_false(first_timer.stopped)
     end)
+
+    it("keeps repeating with a fetch interval of 0", function()
+      config.init({ config_dir = tmp_dir, repos = { "owner/alpha" }, fetch_interval_hours = 0 })
+
+      start_captured()
+
+      assert.equals(60 * 1000, timers[1].started.repeat_ms)
+    end)
   end)
 
   describe("stop", function()
