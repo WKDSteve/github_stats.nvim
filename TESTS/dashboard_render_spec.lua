@@ -203,6 +203,19 @@ describe("dashboard render", function()
         assert.equals(lines[4], vim.fn.iconv(lines[4], "utf-8", "utf-8"))
       end
     end)
+
+    it("draws the whole box at the configured header_width, unchanged at the default", function()
+      for _, width in ipairs({ 40, 100 }) do
+        local lines = render_lines({ "user/a" }, { header_width = width })
+        for line_number = 1, render.HEADER_LINES do
+          assert.equals(width + 2, vim.fn.strdisplaywidth(lines[line_number]), lines[line_number])
+        end
+      end
+
+      local lines = render_lines({ "user/a" })
+      assert.equals("╔" .. string.rep("═", 72) .. "╗", lines[1])
+      assert.equals("║" .. string.rep(" ", 21) .. "GitHub Stats Dashboard" .. string.rep(" ", 29) .. "║", lines[2])
+    end)
   end)
 
   describe("trend", function()

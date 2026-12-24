@@ -245,13 +245,18 @@ local function build_header(state, stats_by_repo)
 
   local keys = fit_width(build_key_hints(), header_content_width())
 
+  -- The same width as the lines between them, whatever is configured.
+  local border = string.rep("═", header_content_width())
+  local indent = math.max(0, math.floor(header_content_width() / 2) - 15)
+  local title = fit_width(string.rep(" ", indent) .. "GitHub Stats Dashboard", header_content_width())
+
   return {
-    "╔════════════════════════════════════════════════════════════════════════╗",
-    "║                     GitHub Stats Dashboard                             ║",
+    "╔" .. border .. "╗",
+    "║" .. title .. "║",
     "║" .. fit_width(build_totals(stats_by_repo), header_content_width()) .. "║",
     "║" .. status .. "║",
     "║" .. keys .. "║",
-    "╚════════════════════════════════════════════════════════════════════════╝",
+    "╚" .. border .. "╝",
   }
 end
 
