@@ -438,12 +438,29 @@ local function commit_and_push(s, path, message, on_done)
   local function failed(res)
     on_done(false, proc.reason(res), false)
   end
+  local function rebase_and_push()
+    git.run_async({ "pull", "--rebase", "--quiet" }, opts, function(rebase)
+      if not rebase.ok then
+        return failed(rebase)
+      end
+      git.push_async({ dir = s.dir }, function(ok, err)
+        on_done(ok, err, ok)
+      end)
+    end)
+  end
   git.run_async({ "status", "--porcelain", "--", path }, opts, function(st)
     if not st.ok then
       return failed(st)
     end
     if vim.trim(st.stdout or "") == "" then
-      on_done(true, nil, false)
+      -- Committed by an earlier sync that could not push (no network): without this the commit stayed local for
+      -- good, and every fast-forward pull refused as soon as the workflow had pushed its next day.
+      git.run_async({ "rev-list", "--count", "@{upstream}..HEAD", "--", path }, opts, function(ahead)
+        if ahead.ok and (tonumber(vim.trim(ahead.stdout or "")) or 0) > 0 then
+          return rebase_and_push()
+        end
+        on_done(true, nil, false)
+      end)
       return
     end
     git.run_async({ "add", "--", path }, opts, function(add)
@@ -454,14 +471,7 @@ local function commit_and_push(s, path, message, on_done)
         if not commit.ok then
           return failed(commit)
         end
-        git.run_async({ "pull", "--rebase", "--quiet" }, opts, function(rebase)
-          if not rebase.ok then
-            return failed(rebase)
-          end
-          git.push_async({ dir = s.dir }, function(ok, err)
-            on_done(ok, err, ok)
-          end)
-        end)
+        rebase_and_push()
       end)
     end)
   end)
