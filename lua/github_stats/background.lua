@@ -72,7 +72,12 @@ local function run_cycle(first)
 
   local repo_discovery = require("github_stats.repo_discovery")
   repo_discovery.discover(watch_users, function(repo_names, errors)
-    config.set_discovered_repos(repo_names)
+    -- A listing that failed (rate limit, a later page, no network) is not "these repositories are gone": what was
+    -- tracked stays until a complete listing says otherwise. The static ones among them are deduplicated anyway.
+    if next(errors) ~= nil then
+      repo_names = vim.list_extend(vim.list_slice(repo_names), config.get_repos())
+    end
+    config.set_discovered_repos(require("lib.lua.tables").dedup_list(repo_names))
 
     for username, err in pairs(errors) do
       config.notify(string.format("[github-stats] Failed to discover repos for '%s': %s", username, err), "warn")
