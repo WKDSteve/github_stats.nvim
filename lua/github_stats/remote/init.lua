@@ -111,7 +111,9 @@ function M.resolve(opts, state)
     or ((state.mode == "local" or state.mode == "remote") and state.mode)
     or "remote"
 
-  local dir = given.dir or state.dir or M.default_dir()
+  -- Only a folder from the options was typed: "~" and "$VAR" in it are resolved, once. The state file holds the
+  -- resolved folder, and a "$NAME" in that or in the default is part of the name.
+  local dir = given.dir and vim.fn.expand(given.dir) or state.dir or M.default_dir()
   local interval = tonumber(given.pull_interval_minutes) or 60
   if interval < 1 then
     interval = 60
@@ -136,7 +138,7 @@ function M.resolve(opts, state)
   return {
     mode = mode,
     repo = given.repo or (M.valid_repo(state.repo) and state.repo or nil),
-    dir = vim.fs.normalize(vim.fn.expand(dir)),
+    dir = vim.fs.normalize(dir, { expand_env = false }),
     pull_interval_minutes = interval,
     sync_on_start = start_minutes,
     explicit_mode = given.mode ~= nil,

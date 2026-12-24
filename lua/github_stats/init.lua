@@ -53,11 +53,12 @@ local function init_storage(opts)
       init_opts[key] = value
     end
   end
-  if remote.status(storage) == "ready" then
+  local ready = remote.status(storage) == "ready"
+  if ready then
     init_opts.config_dir = storage.dir
     init_opts.data_dir = nil
   end
-  return config.init(init_opts)
+  return config.init(init_opts, ready)
 end
 
 ---Setup the plugin
