@@ -207,6 +207,19 @@ describe("background", function()
         background.stop()
       end)
     end)
+
+    it("cancels a first cycle that has not run yet, so a restart runs one, not two", function()
+      start_captured()
+      local first = deferred[1].fn
+
+      background.stop()
+      start_captured()
+      first()
+      assert.equals(0, #fetch_calls)
+
+      deferred[1].fn()
+      assert.equals(1, #fetch_calls)
+    end)
   end)
 
   describe("one cycle", function()
