@@ -362,6 +362,22 @@ describe("retention", function()
       assert.equals(90, count_of(20))
     end)
 
+    it("takes the finished day also with an archive that is stamped with its creation time", function()
+      write_day(20, 20, 1)
+      retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+      local path = storage.get_metric_dir(REPO, "views") .. "/_archive.json"
+      local archive = assert(json.read(path))
+      archive.timestamp = date_str(0) .. "T00:00:00Z"
+      json.write(path, archive)
+      storage.invalidate(REPO, "views")
+
+      write_day(18, 20, 90)
+      retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      assert.equals(0, #storage.list_metric_files(REPO, "views"))
+      assert.equals(90, count_of(20))
+    end)
+
     it("takes the finished day also right after the archive was created", function()
       write_day(20, 20, 1)
       retention.compact_metric(REPO, "views", { cutoff_days = 15 })
