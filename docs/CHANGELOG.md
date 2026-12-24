@@ -25,6 +25,22 @@ documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
 ### Fixed
+- **Retention no longer loses days that arrive from outside** (a sync, a second Neovim): the history is read from disk
+  before its files are deleted, a file that arrives meanwhile is kept, and the finished number of a day replaces the
+  unfinished one in the archive. Days past the 1000th of the archive are counted.
+- **Fetching no longer stops silently**: a broken `last_fetch.json`/`last_retention.json`, or one from the future after a
+  wrong clock, no longer blocks it; a fetch that got nothing (no network) is tried again at the next cycle;
+  `fetch_interval_hours = 0` keeps the recurring cycle; a failed discovery keeps the watched repositories; an answer
+  without data is reported as an error.
+- **Remote mode**: a `config.json` that could not be pushed is pushed by the next sync; a conflict in it no longer leaves
+  the clone in half a rebase; a data repository that could not be created is not taken for one in use.
+- **Export**: no empty last row, paths with spaces, the period of clones and views in the combined summary, and a warning
+  when one of the two metrics could not be read.
+- **Diff**: a month that does not exist is an error; the last day of a month that ends on the switch to summer time counts.
+- **Dashboard**: opening it leaves file buffers with a similar name alone and works in a very small terminal; the header
+  box follows `header_width` and characters wider than a byte; the menu's refresh reads the disk; the detail view names
+  the period of a repository without clones; a null count in a stored snapshot no longer breaks the top lists.
+- The statusline component does not repeat a failing query on every redraw.
 - The first-start clone of a known data repository waits for an attached UI (checked 500 ms after `VimEnter`) and is skipped
   without one or when `vim.g.github_stats_no_clone_on_start` is set, so headless runs and test sandboxes start no `gh repo clone`.
 
