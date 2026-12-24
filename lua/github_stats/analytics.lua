@@ -567,6 +567,32 @@ function M.get_history_span(repos, metric)
   }
 end
 
+---@internal
+---The usable items of a referrers/paths snapshot, highest count first, as a new list of copies. A stored file is
+---untrusted (SEC-33, see deduplicate_by_date): what is not a table is skipped, a count that is no number is 0.
+---@param data any
+---@return table[]
+local function top_items(data)
+  local items = {}
+  if type(data) ~= "table" then
+    return items
+  end
+  for _, item in ipairs(data) do
+    if type(item) == "table" then
+      local copy = {}
+      for key, value in pairs(item) do
+        copy[key] = value
+      end
+      copy.count, copy.uniques = tonumber(item.count) or 0, tonumber(item.uniques) or 0
+      items[#items + 1] = copy
+    end
+  end
+  table.sort(items, function(a, b)
+    return a.count > b.count
+  end)
+  return items
+end
+
 ---Get top referrers from latest data
 ---@param repo string Repository identifier
 ---@param limit? integer Max results (default: 10)
@@ -588,12 +614,7 @@ function M.get_top_referrers(repo, limit)
   -- latest.data itself, or this reorders the cached record in place for the
   -- rest of the session and every other reader (ERR-54).
   local latest = history[#history]
-  local referrers = vim.list_slice(latest.data or {})
-
-  -- Sort by count descending
-  table.sort(referrers, function(a, b)
-    return (a.count or 0) > (b.count or 0)
-  end)
+  local referrers = top_items(latest.data)
 
   -- Take top N
   local results = {}
@@ -623,12 +644,7 @@ function M.get_top_paths(repo, limit)
   -- Use latest data. Same shared-record caveat as get_top_referrers above:
   -- sort a copy, not latest.data itself (ERR-54).
   local latest = history[#history]
-  local paths = vim.list_slice(latest.data or {})
-
-  -- Sort by count descending
-  table.sort(paths, function(a, b)
-    return (a.count or 0) > (b.count or 0)
-  end)
+  local paths = top_items(latest.data)
 
   -- Take top N
   local results = {}

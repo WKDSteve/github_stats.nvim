@@ -502,6 +502,33 @@ describe("analytics queries", function()
       assert.equals("/b", raw[2].path)
       assert.equals("/c", raw[3].path)
     end)
+
+    it("survives null and junk in a stored snapshot, for paths and referrers", function()
+      for _, metric in ipairs({ "paths", "referrers" }) do
+        local dir = storage.get_metric_dir(REPO, metric)
+        vim.fn.mkdir(dir, "p")
+        vim.fn.writefile({
+          '{"timestamp":"2026-03-05T09:00:00Z","data":[{"path":"/a","referrer":"a","count":null,"uniques":null},',
+          '7,{"path":"/b","referrer":"b","count":5,"uniques":2}]}',
+        }, dir .. "/2026-03-05T09-00-00.json")
+      end
+      storage.invalidate()
+
+      local paths = analytics.get_top_paths(REPO)
+      local referrers = analytics.get_top_referrers(REPO)
+
+      assert.same({ "/b", "/a" }, { paths[1].path, paths[2].path })
+      assert.equals(0, paths[2].count)
+      assert.same({ "b", "a" }, { referrers[1].referrer, referrers[2].referrer })
+      assert.equals(0, referrers[2].uniques)
+
+      vim.fn.writefile(
+        { '{"timestamp":"2026-03-06T09:00:00Z","data":"gone"}' },
+        storage.get_metric_dir(REPO, "paths") .. "/2026-03-06T09-00-00.json"
+      )
+      storage.invalidate()
+      assert.same({}, (analytics.get_top_paths(REPO)))
+    end)
   end)
 
   describe("rollups", function()
