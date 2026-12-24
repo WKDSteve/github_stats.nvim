@@ -21,7 +21,8 @@ local function parse_period(period)
     local year = tonumber(year_str)
     local month = tonumber(month_str)
 
-    if year and month then
+    -- os.time() would take month 13 as January of the next year and report its numbers under the typed name.
+    if year and month and month >= 1 and month <= 12 then
       -- Start of month
       local start_ts = os.time({
         year = year,

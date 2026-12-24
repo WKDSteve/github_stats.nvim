@@ -179,6 +179,16 @@ describe("diff", function()
         assert.equals("+∞", result.changes.count_change_str)
       end)
     end)
+
+    it("rejects a month that does not exist", function()
+      breakdown = { ["2026-01-05"] = { count = 9, uniques = 1 }, ["2024-12-05"] = { count = 4, uniques = 1 } }
+
+      for _, period in ipairs({ "2025-13", "2025-00" }) do
+        local result, err = diff.compare_periods("owner/repo", "clones", period, "2025-02")
+        assert.is_nil(result, period)
+        assert.is_truthy(tostring(err):find("expected YYYY-MM or YYYY", 1, true), period)
+      end
+    end)
   end)
 
   describe("format_comparison", function()
