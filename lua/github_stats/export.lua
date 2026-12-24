@@ -73,8 +73,8 @@ local function write_lines(filepath, lines)
     return false, dir_err
   end
 
-  local content = tbl_concat(lines, "\n") .. "\n"
-  local ok, err = pcall(fn.writefile, vim.split(content, "\n"), resolved)
+  -- writefile() ends every item with a newline itself; one more here gave each file an empty last row.
+  local ok, err = pcall(fn.writefile, vim.split(tbl_concat(lines, "\n"), "\n"), resolved)
 
   if not ok then
     return false, str_format("Failed to write file: %s", err)

@@ -311,6 +311,14 @@ describe("export writers", function()
       local lines = read_lines(target)
       assert.is_truthy(lines[2]:find('"odd,""name"""', 1, true))
     end)
+
+    it("ends after the last row, without an empty one", function()
+      local target = tmp_dir .. "/end.csv"
+      local day = { ["2025-01-01"] = { count = 5, uniques = 3 } }
+      assert.is_true((export.export_daily_csv("test/repo", "clones", day, target)))
+
+      assert.same({ "repository,metric,date,count,uniques", "test/repo,clones,2025-01-01,5,3" }, vim.fn.readfile(target))
+    end)
   end)
 
   describe("export_combined_csv", function()
