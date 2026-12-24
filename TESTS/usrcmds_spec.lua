@@ -823,6 +823,13 @@ describe("usrcmds", function()
       assert.is_table(export_cmd.complete("", "GithubStatsExport all both ", 0))
       assert.same({}, export_cmd.complete("", "GithubStatsExport all both x.md ", 0))
     end)
+
+    it("keeps a path with spaces whole", function()
+      export_cmd.execute({ args = "user/alpha both my reports/week 1.md" })
+
+      assert.equals("export_combined_markdown", last_export())
+      assert.equals("my reports/week 1.md", calls.export[1].args[4])
+    end)
   end)
 
   describe("diff", function()
