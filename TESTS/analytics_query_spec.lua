@@ -231,6 +231,26 @@ describe("analytics queries", function()
       assert.equals(11, stats.total_count)
       assert.equals(4, stats.total_uniques)
     end)
+
+    it("counts every day of an archive that covers more than 1000 days", function()
+      local days = {}
+      for i = 0, 1199 do
+        days[#days + 1] = { os.date("!%Y-%m-%d", 1577880000 + i * 86400), 1, 1 } -- from 2020-01-01
+      end
+      local dir = storage.get_metric_dir(REPO, "clones")
+      vim.fn.mkdir(dir, "p")
+      local ok = require("lib.nvim.fs.json").write(dir .. "/_archive.json", {
+        timestamp = "1970-01-01T00:00:00Z",
+        data = clones_payload(days),
+      })
+      assert.is_true(ok)
+      storage.invalidate()
+
+      local stats = assert(analytics.query_metric({ repo = REPO, metric = "clones", time_range = "all" }))
+
+      assert.equals(1200, stats.total_count)
+      assert.equals("2023-04-14", stats.period_end)
+    end)
   end)
 
   -- SEC-33: storage.read_metric_history only checks `type(parsed) == "table"`
