@@ -830,6 +830,36 @@ describe("usrcmds", function()
       assert.equals("export_combined_markdown", last_export())
       assert.equals("my reports/week 1.md", calls.export[1].args[4])
     end)
+
+    it("says that a single repo's report lacks the metric that could not be read", function()
+      local real_query = MODULES.query_metric
+      MODULES.query_metric = function(query)
+        if query.metric == "views" then
+          return nil, "1 of 9 file(s) unreadable"
+        end
+        return real_query(query)
+      end
+
+      export_cmd.execute({ args = "user/alpha both out.csv" })
+
+      assert.equals("export_combined_csv", last_export())
+      assert.is_true(notified("incomplete, views could not be read: 1 of 9 file(s) unreadable"))
+    end)
+
+    it("says that the report of all repos lacks what could not be read", function()
+      local real_query = MODULES.query_all_repos
+      MODULES.query_all_repos = function(metric, ...)
+        if metric == "clones" then
+          return {}, "Errors: user/alpha"
+        end
+        return real_query(metric, ...)
+      end
+
+      export_cmd.execute({ args = "all both out.md" })
+
+      assert.equals("export_combined_summary_markdown", last_export())
+      assert.is_true(notified("incomplete, clones could not be read: Errors: user/alpha"))
+    end)
   end)
 
   describe("diff", function()
