@@ -361,6 +361,18 @@ describe("retention", function()
 
       assert.equals(90, count_of(20))
     end)
+
+    it("takes the finished day also right after the archive was created", function()
+      write_day(20, 20, 1)
+      retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+      assert.equals(1, count_of(20))
+
+      write_day(18, 20, 90)
+      retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      assert.equals(0, #storage.list_metric_files(REPO, "views"))
+      assert.equals(90, count_of(20))
+    end)
   end)
 end)
 
