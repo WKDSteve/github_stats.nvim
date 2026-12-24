@@ -193,25 +193,15 @@ describe("dashboard render", function()
       assert.is_truthy(with:find("9d", 1, true))
     end)
 
-    it("BUG: a multibyte dashboard.time_range breaks the header's fixed display width", function()
-      -- render.lua's fit_width() pads and truncates by *byte* length
-      -- (`#str`), not display width (`vim.fn.strdisplaywidth`) -- unlike
-      -- the ASCII-only case asserted just above ("draws every header line
-      -- to the same display width"). `dashboard.time_range` reaches the
-      -- status line unsanitized: dashboard/state.lua's init_state() takes
-      -- whatever `dashboard.time_range` a config sets with no format check
-      -- at all (only prompt_custom_time_range's *interactive* path runs it
-      -- through analytics.parse_time_range first). A multi-byte value
-      -- throws the byte-vs-column arithmetic off -- each such character
-      -- counts for more bytes than display columns -- so the line comes
-      -- out shorter on screen than its neighbours instead of matching the
-      -- box border, silently, with no error anywhere.
-      local lines = render_lines({ "user/a" }, { time_range = string.rep("日", 10) })
+    it("keeps the box width with a multibyte dashboard.time_range, short or cut off", function()
+      -- `dashboard.time_range` reaches the status line as configured (dashboard/state.lua's init_state() does not
+      -- check it), and a preset of the user's may be named with any character.
+      for _, count in ipairs({ 10, 60 }) do
+        local lines = render_lines({ "user/a" }, { time_range = string.rep("日", count) })
 
-      local border_width = vim.fn.strdisplaywidth(lines[1])
-      local status_width = vim.fn.strdisplaywidth(lines[4])
-
-      assert.are_not.equal(border_width, status_width)
+        assert.equals(vim.fn.strdisplaywidth(lines[1]), vim.fn.strdisplaywidth(lines[4]), lines[4])
+        assert.equals(lines[4], vim.fn.iconv(lines[4], "utf-8", "utf-8"))
+      end
     end)
   end)
 
