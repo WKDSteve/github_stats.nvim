@@ -119,6 +119,11 @@ function M.compact_metric(repo, metric, opts)
   local dry_run = opts.dry_run == true
   local cutoff = cutoff_date(cutoff_days)
 
+  -- Files are deleted below by what the disk lists, so the days must come from the disk too: the read memo does not
+  -- know what a sync tool, another machine or another Neovim put there since it was filled, and such a file would be
+  -- deleted without its days ever reaching the archive.
+  storage.invalidate(repo, metric)
+
   local stats, err = analytics.query_metric({ repo = repo, metric = metric, time_range = "all" })
   if not stats then
     return { archived = 0, deleted = 0, freed_bytes = 0 }, err
