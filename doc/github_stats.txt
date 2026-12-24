@@ -452,6 +452,9 @@ the dashboard subcommand.
         {metric}      "clones", "views", or "both" (combined report)
         {filepath}    Output file (.csv, .md, or .pdf extension)
 
+    A {filepath} that already exists is replaced only after a question;
+    `:GithubStats! export ...` does not ask. Without a UI the file is kept.
+
     Format Support:~
         CSV:      Single repository only
         Markdown: Single repository or all repositories

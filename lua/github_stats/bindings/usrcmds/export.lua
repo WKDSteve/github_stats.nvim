@@ -12,6 +12,7 @@ local export = require("github_stats.export")
 -- Not vim.fn.expand(): filepath is user/buffer text, see export.lua's own
 -- `local expand = require("lib.nvim.cross.fs.expand_path")` for why (SEC-34).
 local expand_path = require("lib.nvim.cross.fs.expand_path")
+local dialog = require("lib.nvim.ui.dialog")
 
 local M = {}
 
@@ -66,8 +67,48 @@ local function write_as(format, report, writers)
   end
 end
 
----Execute export command
----@param args table Command arguments
+local CANCEL, OVERWRITE = "Cancel", "Overwrite"
+
+---@internal
+---Run `write` at once when there is no file at `path` or with `force`, else after the user agreed to replace it.
+---Without a UI an existing file is kept and named. `write` gets the absolute path that was asked about, so a `:cd`
+---during the question does not move the target; its data must be read already.
+---@param path string Output path (not yet expanded)
+---@param force boolean|nil
+---@param write fun(path: string)
+---@return nil
+local function guard_existing(path, force, write)
+  local resolved = expand_path(path)
+  local stat = not force and vim.uv.fs_stat(resolved) or nil
+  if not stat or stat.type ~= "file" then
+    write(path)
+    return
+  end
+  local absolute = vim.fn.fnamemodify(resolved, ":p")
+  if #vim.api.nvim_list_uis() == 0 then
+    config.notify(
+      str_format("[github-stats] %s already exists, nothing was exported (:GithubStats! export ... overwrites it)", absolute),
+      "error"
+    )
+    return
+  end
+  dialog.confirm({
+    question = str_format("%s already exists.\nOverwrite it?", absolute),
+    choices = { CANCEL, OVERWRITE },
+    default = 1,
+    kind = "warn",
+    on_answer = function(choice)
+      if choice == OVERWRITE then
+        write(absolute)
+      else
+        config.notify(str_format("[github-stats] Export cancelled, %s was left as it is", absolute), "info")
+      end
+    end,
+  })
+end
+
+---Execute export command. A file that already exists is replaced only after a question, or with `args.bang`.
+---@param args { args: string, bang?: boolean } Command arguments
 ---@see github_stats.export
 function M.execute(args)
   local parts = vim.split(args.args, "%s+")
@@ -113,6 +154,15 @@ function M.execute(args)
     end
   end
 
+  ---Write the report, after the question when the file exists. The numbers were read before it.
+  ---@param writers table<string, function>
+  local function write_report(writers)
+    guard_existing(filepath, args.bang, function(path)
+      filepath = path
+      write_as(format, report, writers)
+    end)
+  end
+
   ---A report with clones and views is still written when only one of them could be read, but its zeros for the
   ---other one are not numbers: say so.
   ---@param clones_err string?
@@ -140,7 +190,7 @@ function M.execute(args)
       end
       warn_incomplete(clones_err, views_err)
 
-      write_as(format, report, {
+      write_report({
         markdown = function()
           return export.export_combined_summary_markdown(clones_results, views_results, filepath)
         end,
@@ -158,7 +208,7 @@ function M.execute(args)
       return
     end
 
-    write_as(format, report, {
+    write_report({
       markdown = function()
         return export.export_summary_markdown(metric, results, filepath)
       end,
@@ -181,7 +231,7 @@ function M.execute(args)
     end
     warn_incomplete(clones_err, views_err)
 
-    write_as(format, report, {
+    write_report({
       csv = function()
         return export.export_combined_csv(
           target,
@@ -212,7 +262,7 @@ function M.execute(args)
     return
   end
 
-  write_as(format, report, {
+  write_report({
     csv = function()
       return export.export_daily_csv(target, metric, stats.daily_breakdown, filepath)
     end,

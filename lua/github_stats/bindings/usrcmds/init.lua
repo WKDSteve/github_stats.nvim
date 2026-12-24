@@ -252,12 +252,12 @@ function M.setup()
           {
             name = "filepath",
             type = "PATH",
-            desc = "Output file; .csv, .md or .pdf decides the format",
+            desc = "Output file; .csv, .md or .pdf decides the format (asks before overwriting)",
           },
         },
-        desc = "Export to CSV/Markdown: {repo|all} {clones|views|both} {filepath}",
+        desc = "Export to CSV/Markdown: {repo|all} {clones|views|both} {filepath} (! overwrites without asking)",
         run = function(ctx)
-          export.execute({ args = reconstruct(ctx) })
+          export.execute({ args = reconstruct(ctx), bang = ctx.bang })
         end,
       },
 
