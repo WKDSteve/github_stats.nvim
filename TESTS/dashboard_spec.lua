@@ -25,6 +25,7 @@ describe("dashboard", function()
       local config = require("github_stats.config")
       local original_get = config.get
       local original_get_repos = config.get_repos
+      local original_storage_root = config.get_storage_root
 
       -- Test double over a typed module function; restored below.
       ---@diagnostic disable-next-line: duplicate-set-field
@@ -35,6 +36,13 @@ describe("dashboard", function()
       config.get_repos = function()
         return config_stub.repos
       end
+      -- Without a setup() there is no storage folder yet: joining a path onto nil is an error on Neovim 0.11, and
+      -- 0.12 looks in the root of the file system.
+      local storage_root = vim.fn.tempname()
+      ---@diagnostic disable-next-line: duplicate-set-field
+      config.get_storage_root = function()
+        return storage_root
+      end
 
       -- Test state initialization via open
       -- Note: This will create actual windows, so we need to clean up
@@ -44,6 +52,7 @@ describe("dashboard", function()
       dashboard.close()
       config.get = original_get
       config.get_repos = original_get_repos
+      config.get_storage_root = original_storage_root
 
       ---@diagnostic disable: undefined-field
       assert.is_true(ok, tostring(err))
