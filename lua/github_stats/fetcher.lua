@@ -91,7 +91,8 @@ local function should_fetch()
   local interval_seconds = cfg.fetch_interval_hours * 3600
   local elapsed = now - last_fetch
 
-  return elapsed >= interval_seconds
+  -- A stamp from the future (the clock was wrong and has been set back) says nothing: due, not "never again".
+  return elapsed < 0 or elapsed >= interval_seconds
 end
 
 ---Whether a fetch without `force` would run now. `:GithubStats fetch` asks
