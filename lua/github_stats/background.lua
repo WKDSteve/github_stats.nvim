@@ -113,7 +113,9 @@ local function poll_interval_ms(cfg)
     return math.floor(s.pull_interval_minutes * 60 * 1000)
   end
   local interval_hours = (cfg and cfg.fetch_interval_hours) or 24
-  local minutes = math.min(60, interval_hours * 60)
+  -- At least a minute: 0 ("always due") made a timer without a repeat, so the background cycle ran once and never
+  -- again, and a negative or tiny number one that never or constantly fires.
+  local minutes = math.max(1, math.min(60, interval_hours * 60))
   return math.floor(minutes * 60 * 1000)
 end
 
