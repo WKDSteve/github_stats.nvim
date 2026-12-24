@@ -22,6 +22,7 @@ is the short version of all of it.
 | [commands.md](commands.md) | The complete `:GithubStats <subcommand>` reference |
 | [BINDINGS.md](BINDINGS.md) | Every command, keymap and autocommand in one place |
 | [dashboard.md](dashboard.md) | The interactive dashboard: its keys, its layout, and what it can be configured to show |
+| [GLOSSARY.md](GLOSSARY.md) | What the terms used here mean, with references |
 | [configurations/USER-DEFINED-DATE-PRESETS.md](configurations/USER-DEFINED-DATE-PRESETS.md) | The built-in date ranges and how to define your own |
 | [WORKFLOW.md](WORKFLOW.md) | The different question: not what each command does, but how the pieces combine over a session — including the two intervals the background fetch runs on |
 
