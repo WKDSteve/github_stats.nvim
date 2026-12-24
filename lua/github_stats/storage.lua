@@ -207,6 +207,11 @@ function M.read_metric_history(repo, metric)
       local filepath = fs.joinpath(dir, file)
       local parsed, read_err = json.read(filepath)
       if type(parsed) == "table" then
+        -- The archive counts as older than every fetch: the newest record wins per day, and one written before this
+        -- rule is stamped with its creation time, which would hide a finished day in a fetch file synced in later.
+        if file == "_archive.json" then
+          parsed.timestamp = "1970-01-01T00:00:00Z"
+        end
         table.insert(results, parsed)
       else
         table.insert(unreadable, str_format("%s (%s)", file, tostring(read_err)))
