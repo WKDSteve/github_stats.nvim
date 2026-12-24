@@ -815,6 +815,23 @@ describe("context menu integration", function()
 
     assert.equals("Custom", menu.submenu("Custom").name)
   end)
+
+  it("reads the disk again on 'Refresh dashboard', as the r key does", function()
+    dashboard_state.init_state(REPOS)
+    local storage = require("github_stats.storage")
+    assert.is_true((storage.write_metric("user/a", "clones", { clones = {} })))
+    assert.equals(1, #storage.read_metric_history("user/a", "clones"))
+    -- Another Neovim, or a sync tool.
+    vim.fn.writefile(
+      { '{"timestamp":"2026-03-01T00:00:00Z","data":{"clones":[]}}' },
+      storage.get_metric_dir("user/a", "clones") .. "/2026-03-01T00-00-00.json"
+    )
+
+    item(menu.items(), "Refresh dashboard").cmd()
+
+    assert.equals(2, #storage.read_metric_history("user/a", "clones"))
+    assert.same({ true }, calls.render)
+  end)
 end)
 
 describe("usrcmds.utils", function()
