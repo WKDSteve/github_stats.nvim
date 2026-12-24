@@ -38,7 +38,7 @@ one bang slot shared across all its subcommands.
 | `:GithubStats referrers` | `{repo} [limit]` | Top referrers for a repository |
 | `:GithubStats paths` | `{repo} [limit]` | Top paths for a repository |
 | `:GithubStats chart` | `{repo} {clones\|views\|both} [start] [end]` | ASCII sparkline/comparison chart |
-| `:GithubStats export` | `{repo\|all} {clones\|views\|both} {filepath}` | Export to CSV, Markdown, or PDF (`.pdf` needs pdfport.nvim) |
+| `:GithubStats export` | `{repo\|all} {clones\|views\|both} {filepath}` | Export to CSV, Markdown, or PDF (`.pdf` needs pdfport.nvim); asks before replacing an existing file, `:GithubStats!` does not |
 | `:GithubStats diff` | `{repo} {metric} {period1} {period2}` | Compare two periods |
 | `:GithubStats compact` | `[dry-run]` | Archive old clones/views data and prune stale referrers/paths snapshots (use `dry-run` to preview; remote mode: dry-run only) |
 | `:GithubStats digest` | – | Rebuild the per-repository digest other programs read |

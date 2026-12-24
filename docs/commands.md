@@ -657,7 +657,8 @@ month, and the best single day. `all` + `both` produces one combined summary
 with both clones and views highlights, instead of two separate reports.
 
 ### Notes:
-- Files are overwritten if they exist
+- A file that already exists is replaced only after a question (Cancel is the default); `:GithubStats! export ...`
+  replaces it without asking. Without a UI (headless) the file is kept and the message names it
 - Tilde (`~`) expansion is supported
 - Parent directories are created automatically if missing
 

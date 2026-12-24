@@ -35,7 +35,8 @@ documented as part of the features they affect in
 - **Remote mode**: a `config.json` that could not be pushed is pushed by the next sync; a conflict in it no longer leaves
   the clone in half a rebase; a data repository that could not be created is not taken for one in use.
 - **Export**: no empty last row, paths with spaces, the period of clones and views in the combined summary, and a warning
-  when one of the two metrics could not be read.
+  when one of the two metrics could not be read. A file that already exists is replaced only after a question;
+  `:GithubStats! export` does not ask, and without a UI the file is kept.
 - **Diff**: a month that does not exist is an error; the last day of a month that ends on the switch to summer time counts.
 - **Dashboard**: opening it leaves file buffers with a similar name alone and works in a very small terminal; the header
   box follows `header_width` and characters wider than a byte; the menu's refresh reads the disk; the detail view names

@@ -814,6 +814,105 @@ describe("usrcmds", function()
       assert.is_true(notified("Export failed: permission denied"))
     end)
 
+    describe("onto a file that exists", function()
+      local dialog = require("lib.nvim.ui.dialog")
+      local real_confirm, real_uis = dialog.confirm, vim.api.nvim_list_uis
+      local asked, uis, target
+
+      before_each(function()
+        asked, uis = {}, { {} }
+        vim.fn.mkdir(tmp_dir, "p")
+        target = vim.fs.normalize(tmp_dir) .. "/mine.csv"
+        vim.fn.writefile({ "keep me" }, target)
+        -- Kept, not answered: the answer comes later than the call, as from the real dialog.
+        dialog.confirm = function(opts)
+          asked[#asked + 1] = opts
+          return "native"
+        end
+        vim.api.nvim_list_uis = function()
+          return uis
+        end
+      end)
+
+      after_each(function()
+        dialog.confirm, vim.api.nvim_list_uis = real_confirm, real_uis
+      end)
+
+      -- Every way through execute(): one repository or all, one metric or both, each format.
+      for _, way in ipairs({
+        { "user/alpha clones", "csv", "export_daily_csv" },
+        { "user/alpha clones", "md", "export_markdown" },
+        { "user/alpha clones", "pdf", "export_markdown_pdf" },
+        { "user/alpha both", "csv", "export_combined_csv" },
+        { "user/alpha both", "md", "export_combined_markdown" },
+        { "user/alpha both", "pdf", "export_combined_markdown_pdf" },
+        { "all clones", "md", "export_summary_markdown" },
+        { "all clones", "pdf", "export_summary_markdown_pdf" },
+        { "all both", "md", "export_combined_summary_markdown" },
+        { "all both", "pdf", "export_combined_summary_markdown_pdf" },
+      }) do
+        it(("asks before %s to .%s, Cancel first, and writes after Overwrite"):format(way[1], way[2]), function()
+          local path = vim.fs.normalize(tmp_dir) .. "/x." .. way[2]
+          vim.fn.writefile({ "keep me" }, path)
+          export_cmd.execute({ args = way[1] .. " " .. path })
+          assert.equals(0, #calls.export)
+          assert.equals(1, #asked)
+          assert.is_truthy(asked[1].question:find("x." .. way[2], 1, true))
+          assert.equals("Cancel", asked[1].choices[asked[1].default])
+          asked[1].on_answer("Overwrite", 2)
+          assert.equals(way[3], last_export())
+          assert.is_true(notified("Exported to: "))
+        end)
+      end
+
+      it("writes nothing on Cancel or a dismissed dialog", function()
+        for _, answer in ipairs({ "Cancel", false }) do
+          export_cmd.execute({ args = "user/alpha clones " .. target })
+          asked[#asked].on_answer(answer or nil)
+        end
+        assert.equals(2, #asked)
+        assert.equals(0, #calls.export)
+        assert.same({ "keep me" }, vim.fn.readfile(target))
+        assert.is_true(notified("was left as it is"))
+        assert.is_false(notified("Exported to"))
+      end)
+
+      it("refuses without a UI and says which file and how to force it", function()
+        uis = {}
+        export_cmd.execute({ args = "user/alpha clones " .. target })
+        assert.equals(0, #asked)
+        assert.equals(0, #calls.export)
+        assert.is_true(notified("mine.csv already exists"))
+        assert.is_true(notified(":GithubStats! export"))
+      end)
+
+      it("does not ask with !, without a UI too", function()
+        uis = {}
+        require("github_stats.bindings.usrcmds").setup()
+        vim.cmd("GithubStats! export user/alpha clones " .. vim.fn.fnameescape(target))
+        vim.api.nvim_del_user_command("GithubStats")
+        assert.equals(0, #asked)
+        assert.equals("export_daily_csv", last_export())
+      end)
+
+      it("does not ask for a new file", function()
+        export_cmd.execute({ args = "user/alpha clones " .. tmp_dir .. "/new.csv" })
+        assert.equals(0, #asked)
+        assert.equals("export_daily_csv", last_export())
+      end)
+
+      it("a :cd during the question does not move the target", function()
+        local cwd = vim.fn.getcwd()
+        vim.cmd.cd(vim.fn.fnameescape(tmp_dir))
+        local ok, err = pcall(export_cmd.execute, { args = "user/alpha clones mine.csv" })
+        vim.cmd.cd(vim.fn.fnameescape(cwd))
+        assert.is_true(ok, err)
+        asked[1].on_answer("Overwrite", 2)
+        local written = calls.export[1].args[4]
+        assert.equals(vim.uv.fs_realpath(target), vim.uv.fs_realpath(written))
+      end)
+    end)
+
     it("completes target, metric and then file paths", function()
       -- Legacy flat-command line shape; see the note on show.complete above.
       local targets = export_cmd.complete("", "GithubStatsExport ", 0)

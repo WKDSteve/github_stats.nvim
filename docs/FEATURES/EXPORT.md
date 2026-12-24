@@ -8,6 +8,9 @@ missing extension defaults to `.md` for the `all` target (CSV doesn't
 support multi-repo output) and `.csv` otherwise — an extension that's
 present but *different* (e.g. `.txt`) is left alone and still errors rather
 than being silently rewritten. Parent directories are created automatically.
+A file that already exists is replaced only after a question; `:GithubStats!
+export ...` does not ask, and without a UI (headless) the file is kept. The
+Lua functions of `export.lua` write without asking: the caller names the file.
 
 PDF export routes through the optional
 [`pdfport.nvim`](https://github.com/WKDSteve/pdfport.nvim) dependency
