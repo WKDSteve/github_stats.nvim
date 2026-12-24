@@ -16,7 +16,7 @@ local uv = vim.uv or vim.loop
 function M.plugin_root()
   local source = debug.getinfo(1, "S").source:sub(2)
   -- lua/github_stats/remote/create.lua -> the plugin root, four levels up
-  local dir = vim.fs.normalize(vim.fn.fnamemodify(source, ":p"))
+  local dir = vim.fs.normalize(vim.fn.fnamemodify(source, ":p"), { expand_env = false })
   for _ = 1, 4 do
     dir = vim.fs.dirname(dir)
   end
@@ -52,6 +52,30 @@ local function write_file(path, text)
   return require("lib.nvim.fs.write.atomic")(path, text, { mkdirp = true, tag = "ghstats-tmp" })
 end
 
+---Everything below `root`, folders before their contents. Not `vim.fs.dir`: it replaces a `$NAME` in the path by the
+---environment variable, so for a folder that really has such a name it lists another one.
+---@param root string
+---@return { name: string, kind: string }[] entries `name` is relative to `root`
+local function entries(root)
+  local list = {}
+  ---@param rel string "" for the root, else a relative path with a trailing "/"
+  local function walk(rel)
+    local handle = uv.fs_scandir(root .. "/" .. rel)
+    while handle do
+      local name, kind = uv.fs_scandir_next(handle)
+      if not name then
+        break
+      end
+      list[#list + 1] = { name = rel .. name, kind = kind }
+      if kind == "directory" then
+        walk(rel .. name .. "/")
+      end
+    end
+  end
+  walk("")
+  return list
+end
+
 ---Copy every file under `from` into `to` (not `.git`). Existing files in `to` are overwritten.
 ---@param from string
 ---@param to string
@@ -59,7 +83,8 @@ end
 ---@return string|nil err
 function M.copy_tree(from, to)
   local copied = 0
-  for name, kind in vim.fs.dir(from, { depth = math.huge }) do
+  for _, entry in ipairs(entries(from)) do
+    local name, kind = entry.name, entry.kind
     local first = name:match("^[^/\\]+")
     if first ~= ".git" then
       local src = from .. "/" .. name
@@ -173,7 +198,8 @@ end
 ---@return GHStats.Remote.Written
 local function written_files(dir)
   local written = { files = {}, dirs = {} }
-  for name, kind in vim.fs.dir(dir, { depth = math.huge }) do
+  for _, entry in ipairs(entries(dir)) do
+    local name, kind = entry.name, entry.kind
     if kind == "directory" then
       written.dirs[#written.dirs + 1] = name
     else
