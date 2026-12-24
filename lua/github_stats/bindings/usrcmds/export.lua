@@ -113,6 +113,16 @@ function M.execute(args)
     end
   end
 
+  ---A report with clones and views is still written when only one of them could be read, but its zeros for the
+  ---other one are not numbers: say so.
+  ---@param clones_err string?
+  ---@param views_err string?
+  local function warn_incomplete(clones_err, views_err)
+    for name, query_err in pairs({ clones = clones_err, views = views_err }) do
+      config.notify(str_format("[github-stats] The report is incomplete, %s could not be read: %s", name, query_err), "warn")
+    end
+  end
+
   -- Export all repos
   if target == "all" then
     if format == "csv" then
@@ -128,6 +138,7 @@ function M.execute(args)
         config.notify(str_format("[github-stats] Error: %s", clones_err), "error")
         return
       end
+      warn_incomplete(clones_err, views_err)
 
       write_as(format, report, {
         markdown = function()
@@ -168,6 +179,7 @@ function M.execute(args)
       config.notify(str_format("[github-stats] Error: %s", clones_err or views_err), "error")
       return
     end
+    warn_incomplete(clones_err, views_err)
 
     write_as(format, report, {
       csv = function()
