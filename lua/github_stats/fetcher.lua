@@ -271,8 +271,10 @@ function M.fetch_all(force, callback, opts)
     end
 
     -- Save fetch timestamp (not for a partial fetch of new repositories only: the interval of
-    -- everything else is still running)
-    if not partial then
+    -- everything else is still running). Nor when nothing at all arrived (no network yet, right after the start of
+    -- the machine): the next cycle tries again instead of waiting out a whole interval without data, and GitHub
+    -- only keeps 14 days.
+    if not partial and (#all_success > 0 or next(all_errors) == nil) then
       save_last_fetch(os.time())
     end
 
