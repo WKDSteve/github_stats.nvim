@@ -189,6 +189,29 @@ describe("diff", function()
         assert.is_truthy(tostring(err):find("expected YYYY-MM or YYYY", 1, true), period)
       end
     end)
+
+    it("counts the last day of a month on which the clock is put forward", function()
+      local saved = vim.env.TZ
+      vim.env.TZ = "CET-1CEST,M3.5.0,M10.5.0/3"
+      local function midnight(month, day)
+        return os.time({ year = 2024, month = month, day = day, hour = 0, min = 0, sec = 0 })
+      end
+      if midnight(4, 1) - midnight(3, 31) ~= 23 * 3600 then
+        vim.env.TZ = saved
+        print("n/a  this C library does not take the time zone from $TZ at run time")
+        return
+      end
+      breakdown = {
+        ["2024-03-30"] = { count = 1, uniques = 1 },
+        ["2024-03-31"] = { count = 10, uniques = 1 },
+        ["2024-04-01"] = { count = 100, uniques = 1 },
+      }
+      local result = diff.compare_periods("owner/repo", "clones", "2024-03", "2024-04")
+      vim.env.TZ = saved
+
+      assert.equals(11, result.period1.total_count)
+      assert.equals(100, result.period2.total_count)
+    end)
   end)
 
   describe("format_comparison", function()

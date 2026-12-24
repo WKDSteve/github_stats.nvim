@@ -41,7 +41,8 @@ local function parse_period(period)
         next_year = next_year + 1
       end
 
-      -- End of month = first day of next month minus one day
+      -- End of month = first day of next month minus half a day: noon of the last day. A whole day would land
+      -- before its midnight when the clock is put forward on it (31 March 2024), and the day would be missing.
       local end_ts = os.time({
         year = next_year,
         month = next_month,
@@ -49,7 +50,7 @@ local function parse_period(period)
         hour = 0,
         min = 0,
         sec = 0,
-      }) - 86400
+      }) - 43200
 
       return start_ts, end_ts
     end
