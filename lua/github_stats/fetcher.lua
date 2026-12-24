@@ -13,6 +13,8 @@
 local config = require("github_stats.config")
 local api = require("github_stats.api")
 local storage = require("github_stats.storage")
+local json = require("lib.nvim.fs.json")
+local with_lock = require("lib.nvim.fs.with_lock")
 
 local M = {}
 
@@ -56,21 +58,125 @@ local function get_last_fetch_file()
   return config.get_config_dir() .. "/last_fetch.json"
 end
 
+---One repository whose last fetch had an error.
+---@class GHStats.FailedFetch
+---@field at number Unix timestamp of the start of its last attempt
+---@field tries integer Failed attempts in a row
+
+---@class GHStats.FetchState
+---@field timestamp number|nil Unix timestamp of the last full fetch; nil: none yet (also for a file without a number in it)
+---@field failed table<string, GHStats.FailedFetch>
+
+---Wait before the first retry of a failed repository; doubled per further failure, at most the fetch interval. A little
+---under an hour, so that the hourly background cycle finds it due instead of missing it by a second.
+local RETRY_BASE_S = 55 * 60
+
 ---@internal
----Load last fetch timestamp. Delegates the read+decode to lib.nvim.fs.json.
----@return number? # Unix timestamp of last fetch, or nil (also for a file without a number in it)
-local function load_last_fetch()
-  local data = require("lib.nvim.fs.json").read(get_last_fetch_file())
-  local timestamp = type(data) == "table" and data.timestamp
-  return type(timestamp) == "number" and timestamp or nil
+---Load last_fetch.json. A file from before `failed` existed is one without failures; an entry that is not one is left out.
+---@return GHStats.FetchState
+local function load_state()
+  local data = json.read(get_last_fetch_file())
+  data = type(data) == "table" and data or {}
+  local state = { timestamp = type(data.timestamp) == "number" and data.timestamp or nil, failed = {} }
+  for repo, entry in pairs(type(data.failed) == "table" and data.failed or {}) do
+    if
+      type(repo) == "string"
+      and type(entry) == "table"
+      and type(entry.at) == "number"
+      and type(entry.tries) == "number"
+      and entry.tries >= 1
+    then
+      state.failed[repo] = { at = entry.at, tries = entry.tries }
+    end
+  end
+  return state
 end
 
 ---@internal
----Save current fetch timestamp. Delegates the encode+atomic-write to
----lib.nvim.fs.json.write (which also creates parent directories).
----@param timestamp number Unix timestamp
-local function save_last_fetch(timestamp)
-  require("lib.nvim.fs.json").write(get_last_fetch_file(), { timestamp = timestamp })
+---Read last_fetch.json, let `change` edit it, write it back; under a lock, because every open Neovim (and the CLI) writes
+---this file, and each must keep what the others noted meanwhile.
+---@param change fun(state: GHStats.FetchState): boolean changed
+---@return boolean locked false: another process held the file, nothing was read or written
+local function update_state(change)
+  local file = get_last_fetch_file()
+  local locked = with_lock(file, function()
+    local state = load_state()
+    if change(state) then
+      -- An empty table would be written as a JSON list: left out, the file then looks as it always did.
+      json.write(file, { timestamp = state.timestamp, failed = next(state.failed) and state.failed or nil })
+    end
+    return true
+  end, { wait_ms = 500 })
+  return locked == true
+end
+
+---@internal
+---Whether a failed repository has waited long enough: 55 minutes, then twice as long after every further failure, up to
+---the fetch interval. So one that always fails (deleted, no push access) soon costs no more than the regular fetch.
+---@param entry GHStats.FailedFetch
+---@param now number
+---@return boolean
+local function retry_due(entry, now)
+  local cfg = config.get()
+  local interval_s = (cfg and cfg.fetch_interval_hours or 24) * 3600
+  local wait = math.min(RETRY_BASE_S * 2 ^ (math.min(entry.tries, 16) - 1), interval_s)
+  local elapsed = now - entry.at
+  -- From the future (the clock was wrong): due, as for the full fetch.
+  return elapsed < 0 or elapsed >= wait
+end
+
+---@internal
+---Take the failed repositories that are due, and note the attempt before it starts: a second Neovim whose cycle runs at
+---the same time then finds them not due and does not fetch them as well.
+---@param repos string[]
+---@param now number
+---@return string[]
+local function claim_retries(repos, now)
+  local claimed = {}
+  update_state(function(state)
+    for _, repo in ipairs(repos) do
+      local entry = state.failed[repo]
+      if entry and retry_due(entry, now) then
+        state.failed[repo] = { at = now, tries = entry.tries + 1 }
+        claimed[#claimed + 1] = repo
+      end
+    end
+    return #claimed > 0
+  end)
+  return claimed
+end
+
+---@internal
+---Note how a fetch went, per repository.
+---@param outcome table<string, boolean> repository -> everything arrived
+---@param started number When the fetch started
+---@param claimed table<string, boolean> Repositories whose attempt `claim_retries` has noted already
+---@param full boolean A full fetch: it moves the interval, and only its own failures stay noted
+local function save_outcome(outcome, started, claimed, full)
+  local function change(state)
+    local changed = full
+    local old = state.failed
+    if full then
+      state.timestamp, state.failed = os.time(), {}
+    end
+    for repo, ok in pairs(outcome) do
+      if not ok and not claimed[repo] then
+        state.failed[repo] = { at = started, tries = (old[repo] and old[repo].tries or 0) + 1 }
+        changed = true
+      elseif ok and state.failed[repo] then
+        state.failed[repo] = nil
+        changed = true
+      end
+    end
+    return changed
+  end
+  if not update_state(change) and full then
+    -- The interval must be noted even when the lock cannot be had (a read-only or stuck lock file): without it every
+    -- cycle would fetch everything again.
+    local state = load_state()
+    change(state)
+    json.write(get_last_fetch_file(), { timestamp = state.timestamp, failed = next(state.failed) and state.failed or nil })
+  end
 end
 
 ---@internal
@@ -82,7 +188,7 @@ local function should_fetch()
     return false
   end
 
-  local last_fetch = load_last_fetch()
+  local last_fetch = load_state().timestamp
   if not last_fetch then
     return true -- Never fetched before
   end
@@ -104,7 +210,7 @@ end
 function M.fetch_due()
   local due = should_fetch()
   local cfg = config.get()
-  local last = load_last_fetch()
+  local last = load_state().timestamp
   if not cfg or not last then
     return due, nil
   end
@@ -208,19 +314,28 @@ function M.fetch_all(force, callback, opts)
   local cfg = config.get()
   local notify_fetch = cfg ~= nil and cfg.notify_fetch
 
-  -- Inside the interval only the repositories without any stored data are fetched (a repository
-  -- that was just added to the list, or found through `watch_users`); the rest waits for its
-  -- interval. Such a partial fetch leaves last_fetch.json alone, so it never pushes the regular
-  -- full fetch out by a day.
+  -- Inside the interval only two kinds of repository are fetched: one without any stored data (just added to the
+  -- list, or found through `watch_users`), and one whose last fetch had an error and has waited long enough
+  -- (`retry_due`; that also holds for one that never got any data). The rest waits for its interval. Such a partial
+  -- fetch leaves the timestamp of last_fetch.json alone, so it never pushes the regular full fetch out by a day.
   local partial = false
+  local started = os.time()
+  ---@type table<string, boolean>
+  local claimed = {}
   if not force and not should_fetch() then
-    local fresh = {}
+    local failed = load_state().failed
+    local fresh, due = {}, {}
     for _, repo in ipairs(repos) do
-      if not storage.has_data(repo) then
+      if failed[repo] then
+        if retry_due(failed[repo], started) then
+          due[#due + 1] = repo
+        end
+      elseif not storage.has_data(repo) then
         fresh[#fresh + 1] = repo
       end
     end
-    if #fresh == 0 then
+    local retries = #due > 0 and claim_retries(due, started) or {}
+    if #fresh == 0 and #retries == 0 then
       if notify_fetch == true and not background then
         config.notify("[github-stats] Fetch interval not elapsed (use 'force' to bypass)", "info")
       end
@@ -231,21 +346,34 @@ function M.fetch_all(force, callback, opts)
       settle_empty(summary)
       return
     end
-    repos, partial = fresh, true
+    for _, repo in ipairs(retries) do
+      claimed[repo] = true
+    end
+
+    ---@param what string
+    ---@param list string[]
+    local function announce(what, list)
+      if #list > 0 then
+        config.notify(
+          str_format(
+            "[github-stats] %s repositor%s: %s",
+            str_format(what, #list),
+            #list == 1 and "y" or "ies",
+            table.concat(list, ", ")
+          ),
+          "info"
+        )
+      end
+    end
+    -- Also in a background cycle: something new is being fetched, which is worth one line. A retry is not.
+    announce("Fetching %d new", fresh)
+    if not background then
+      announce("Trying again %d failed", retries)
+    end
+    repos, partial = vim.list_extend(fresh, retries), true
   end
 
-  if partial then
-    -- Also in a background cycle: something new is being fetched, which is worth one line.
-    config.notify(
-      str_format(
-        "[github-stats] Fetching %d new repositor%s: %s",
-        #repos,
-        #repos == 1 and "y" or "ies",
-        table.concat(repos, ", ")
-      ),
-      "info"
-    )
-  elseif not background then
+  if not partial and not background then
     config.notify(str_format("[github-stats] Starting fetch: %d repos, force=%s", #repos, tostring(force)), "info")
   end
 
@@ -259,8 +387,11 @@ function M.fetch_all(force, callback, opts)
   ---@param results ({ success: string[], errors: table<string, string> }|nil)[] per repository, in list order
   ---@param start_errors any[] per repository: what its fetch threw while starting
   local function finish(results, start_errors)
+    ---@type table<string, boolean>
+    local outcome = {}
     for i, repo in ipairs(repos) do
       local result = results[i]
+      outcome[repo] = result ~= nil and next(result.errors) == nil and start_errors[i] == nil
       if result then
         vim.list_extend(all_success, result.success)
         all_errors = vim.tbl_extend("force", all_errors, result.errors)
@@ -270,12 +401,12 @@ function M.fetch_all(force, callback, opts)
       end
     end
 
-    -- Save fetch timestamp (not for a partial fetch of new repositories only: the interval of
-    -- everything else is still running). Nor when nothing at all arrived (no network yet, right after the start of
-    -- the machine): the next cycle tries again instead of waiting out a whole interval without data, and GitHub
-    -- only keeps 14 days.
-    if not partial and (#all_success > 0 or next(all_errors) == nil) then
-      save_last_fetch(os.time())
+    -- Save which repositories failed, and the fetch timestamp (not for a partial fetch: the interval of everything
+    -- else is still running). Neither when a full fetch got nothing at all (no network yet, right after the start of
+    -- the machine): the next cycle tries everything again instead of waiting out a whole interval without data, and
+    -- GitHub only keeps 14 days.
+    if partial or #all_success > 0 or next(all_errors) == nil then
+      save_outcome(outcome, started, claimed, not partial)
     end
 
     -- Create summary (before retention: its callback may run at once and hands it on)
@@ -427,6 +558,10 @@ function M.fetch_repo(repo, callback)
   local function check_complete()
     completed = completed + 1
     if completed == #metrics then
+      -- Also for the dashboard's refresh of one repository: it is not tried again on its own then.
+      if next(errors) == nil and load_state().failed[repo] then
+        save_outcome({ [repo] = true }, 0, {}, false)
+      end
       callback(success, errors)
     end
   end

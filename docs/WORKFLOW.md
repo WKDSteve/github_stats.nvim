@@ -49,7 +49,9 @@ own for as long as Neovim stays open, not just once at `VimEnter`. Two
 numbers govern this and they are **not the same knob**:
 
 - `fetch_interval_hours` (default `24`) — how old data has to be before a
-  fetch is actually *due*. Lives in `fetcher.should_fetch()`.
+  fetch is actually *due*. Lives in `fetcher.should_fetch()`. A single
+  repository that failed is tried again earlier (after about an hour, then
+  at growing distances).
 - The background timer's own poll period — `min(60, fetch_interval_hours *
   60)` minutes, derived automatically, not user-configurable. It only
   controls how often the plugin *checks* whether a fetch is due. With the
