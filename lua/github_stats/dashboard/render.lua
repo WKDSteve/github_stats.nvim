@@ -53,10 +53,17 @@ end
 ---@param width integer
 ---@return string
 local function fit_width(str, width)
-  if #str >= width then
-    return str:sub(1, width)
+  -- Cells, not bytes: an umlaut in a preset or a key is two bytes on one cell, a CJK character three on two.
+  local cells = vim.fn.strdisplaywidth(str)
+  if cells > width then
+    local chars = vim.fn.strchars(str)
+    repeat
+      chars = chars - 1
+      str = vim.fn.strcharpart(str, 0, chars)
+      cells = vim.fn.strdisplaywidth(str)
+    until cells <= width or chars <= 0
   end
-  return str .. string.rep(" ", width - #str)
+  return str .. string.rep(" ", width - cells)
 end
 
 ---@internal
