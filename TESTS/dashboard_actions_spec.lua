@@ -486,4 +486,12 @@ describe("dashboard detail", function()
     assert.equals("error", notices[1].level)
     assert.is_truthy(notices[1].message:find("no clones data", 1, true))
   end)
+
+  it("takes the views period for a repository that was viewed but never cloned", function()
+    clones_result = vim.tbl_extend("force", clones_result, { period_start = "N/A", period_end = "N/A", daily_breakdown = {} })
+
+    detail.show_detail("user/a")
+
+    assert.equals("Period: 2026-03-02 to 2026-03-03 (2 days)", floats[1].lines[1])
+  end)
 end)
