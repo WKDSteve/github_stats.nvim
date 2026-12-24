@@ -146,12 +146,21 @@ function M.compact_metric(repo, metric, opts)
   -- Index what's already archived so re-runs don't duplicate entries.
   local archived_dates = {}
   for _, item in ipairs(archive.data[metric]) do
-    archived_dates[date_of(item.timestamp)] = true
+    archived_dates[date_of(item.timestamp)] = item
   end
 
-  local newly_archived = 0
+  local newly_archived, corrected = 0, 0
   for date, day_stats in pairs(stats.daily_breakdown) do
-    if date <= cutoff and not archived_dates[date] then
+    local item = date <= cutoff and archived_dates[date] or nil
+    if item then
+      -- Archived already, and a file synced in later knows more: the last fetch before the archiving saw an
+      -- unfinished day, another machine fetched the finished one. A day's numbers only grow until it is complete,
+      -- so the larger one is right, and that file is deleted below.
+      if day_stats.count > (tonumber(item.count) or 0) then
+        item.count, item.uniques = day_stats.count, day_stats.uniques
+        corrected = corrected + 1
+      end
+    elseif date <= cutoff then
       table.insert(archive.data[metric], {
         timestamp = date .. "T00:00:00Z",
         count = day_stats.count,
@@ -161,7 +170,7 @@ function M.compact_metric(repo, metric, opts)
     end
   end
 
-  if newly_archived > 0 and not dry_run then
+  if newly_archived + corrected > 0 and not dry_run then
     table.sort(archive.data[metric], function(a, b)
       return a.timestamp < b.timestamp
     end)

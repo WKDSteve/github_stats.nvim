@@ -332,6 +332,35 @@ describe("retention", function()
       assert.equals(42, count_of(21))
       assert.equals(7, count_of(23))
     end)
+
+    it("takes the finished day of a file synced in after an unfinished one was archived", function()
+      -- An archive that exists for a long time, as on any machine that ran for more than two weeks.
+      json.write(storage.get_metric_dir(REPO, "views") .. "/_archive.json", {
+        timestamp = date_str(60) .. "T00:00:00Z",
+        data = { views = { { timestamp = date_str(20) .. "T00:00:00Z", count = 1, uniques = 1 } } },
+      })
+      write_day(18, 20, 90)
+      assert.equals(90, count_of(20))
+
+      local result, err = retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      assert.is_nil(err)
+      assert.equals(1, result.deleted)
+      assert.equals(0, result.archived)
+      assert.equals(90, count_of(20))
+    end)
+
+    it("does not replace an archived day by a smaller number", function()
+      json.write(storage.get_metric_dir(REPO, "views") .. "/_archive.json", {
+        timestamp = date_str(60) .. "T00:00:00Z",
+        data = { views = { { timestamp = date_str(20) .. "T00:00:00Z", count = 90, uniques = 9 } } },
+      })
+      write_day(20, 20, 2)
+
+      retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      assert.equals(90, count_of(20))
+    end)
   end)
 end)
 
