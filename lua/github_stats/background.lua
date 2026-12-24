@@ -16,6 +16,9 @@ local M = {}
 ---@type uv.uv_timer_t?
 local timer = nil
 
+---Counts the stops, so a first cycle still waiting for its delay knows it was stopped meanwhile.
+local generation = 0
+
 ---Whether a UI is attached. Without one (`nvim --headless`, a test run with the full config) the first cycle is
 ---skipped: nobody looks at the stats, and every such start would otherwise pull or fetch. Specs replace it.
 ---@return boolean
@@ -133,8 +136,11 @@ function M.start()
   -- actually takes is a property of the user's config, not of this plugin --
   -- one second is plenty after a lean start and lands in the middle of a
   -- heavy one.
+  local own = generation
   vim.defer_fn(function()
-    run_cycle(true)
+    if own == generation then
+      run_cycle(true)
+    end
   end, initial_delay_ms(cfg))
 
   -- Recurring cycles for the rest of the session
@@ -151,9 +157,10 @@ function M.start()
   end
 end
 
----Stop the background cycle, if running (mainly for tests/reload)
+---Stop the background cycle, if running, also a first cycle that still waits (`reload_storage`, tests)
 ---@return nil
 function M.stop()
+  generation = generation + 1
   if timer then
     if not timer:is_closing() then
       timer:stop()
