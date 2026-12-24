@@ -96,7 +96,9 @@ local function find_dashboard_buffer()
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_valid(buf) then
       local name = vim.api.nvim_buf_get_name(buf)
-      if name:match("GitHub Stats Dashboard") then
+      -- The whole name and a scratch buffer: the caller deletes it with force, and "GitHub Stats Dashboard.md" is
+      -- somebody's file.
+      if vim.fs.basename(name) == DASHBOARD_BUF_NAME and vim.bo[buf].buftype == "nofile" then
         return buf
       end
     end

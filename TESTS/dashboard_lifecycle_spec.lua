@@ -188,6 +188,31 @@ describe("dashboard lifecycle", function()
       assert.is_not_nil(hl)
       assert.is_true(next(hl) ~= nil)
     end)
+
+    it("leaves other buffers alone whose name contains the dashboard's", function()
+      for _, case in ipairs({
+        { name = "GitHub Stats Dashboard.md", scratch = false },
+        { name = "GitHub Stats Dashboard", scratch = false },
+        { name = "GitHub Stats Dashboard notes", scratch = true },
+      }) do
+        setup_plugin()
+        local buf = vim.api.nvim_create_buf(true, case.scratch)
+        vim.api.nvim_buf_set_name(buf, tmp_dir .. "/" .. case.name)
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "unsaved notes" })
+
+        local ok, err = pcall(dashboard.open, false)
+
+        local valid = vim.api.nvim_buf_is_valid(buf)
+        local lines = valid and vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+        dashboard.close()
+        if valid then
+          vim.api.nvim_buf_delete(buf, { force = true })
+        end
+        assert.is_true(ok, tostring(err))
+        assert.is_true(valid, case.name)
+        assert.same({ "unsaved notes" }, lines)
+      end
+    end)
   end)
 
   -- PERF-92: geometry was only ever computed at open time, so a terminal/
