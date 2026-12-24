@@ -126,4 +126,50 @@ describe("a name with a $", function()
       assert.equals(other, config.get_config_dir())
     end)
   end)
+
+  describe("export", function()
+    local cwd, uis, confirm, dialog
+
+    before_each(function()
+      cwd, uis = vim.uv.cwd(), vim.api.nvim_list_uis
+      dialog = require("lib.nvim.ui.dialog")
+      confirm = dialog.confirm
+      require("github_stats.config").notify = function() end
+      require("github_stats.analytics").query_metric = function()
+        return { daily_breakdown = { ["2026-01-01"] = { count = 1, uniques = 1 } } }, nil
+      end
+    end)
+
+    after_each(function()
+      vim.uv.chdir(cwd)
+      vim.api.nvim_list_uis, dialog.confirm = uis, confirm
+    end)
+
+    it("overwrites the file it asked about", function()
+      put(literal .. "/x.csv", "old")
+      put(other .. "/x.csv", "foreign")
+      vim.api.nvim_list_uis = function()
+        return { {} }
+      end
+      local question
+      dialog.confirm = function(opts)
+        question = opts.question
+        opts.on_answer("Overwrite", 2)
+      end
+      -- not nvim_set_current_dir: that resolves the name itself
+      vim.uv.chdir(literal)
+      require("github_stats.bindings.usrcmds.export").execute({ args = "me/x clones x.csv" })
+      assert.truthy(question:find(literal .. "/x.csv", 1, true))
+      assert.same({ "foreign" }, vim.fn.readfile(other .. "/x.csv"))
+      assert.are_not.same({ "old" }, vim.fn.readfile(literal .. "/x.csv"))
+    end)
+
+    it("resolves $VAR in a typed path, once", function()
+      vim.env[VAR .. "_BASE"] = literal
+      require("github_stats.bindings.usrcmds.export").execute({ args = "me/x clones $" .. VAR .. "_BASE/new.csv" })
+      vim.env[VAR .. "_BASE"] = nil
+      assert.equals(1, vim.fn.filereadable(literal .. "/new.csv"))
+      assert.equals(0, vim.fn.filereadable(other .. "/new.csv"))
+    end)
+  end)
 end)
