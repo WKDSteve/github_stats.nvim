@@ -152,6 +152,8 @@ function M.items()
   contextmenu.group(
     out,
     contextmenu.entry(true, "Refresh dashboard", function()
+      -- As the `r` key: without dropping the read memo the same numbers are drawn again.
+      require("github_stats.storage").invalidate()
       dashboard.schedule_render(true)
     end, "r", { icon = ICON.refresh }),
     contextmenu.entry(
