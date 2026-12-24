@@ -323,7 +323,9 @@ the keyboard reference above one-to-one: Show details, Cycle sort, Cycle
 time range, Custom time range…, Maximum time range, Refresh dashboard,
 Force-refresh all/selected, Export selected…. Right-click never offers
 anything the keyboard doesn't already provide — it's just another way to
-reach the same actions.
+reach the same actions. A right click selects the repository it hits; on the
+header and below the last repository the entries for a selected one are left
+out.
 
 Set `dashboard.menu.enable =
 false` to disable the trigger and entries entirely:

@@ -364,10 +364,10 @@ function M.open(force_refresh)
   keymaps.setup_keymaps(buf)
 
   -- Setup right-click context menu (`ui.contextmenu`). Trigger is
-  -- bound unconditionally; github_stats.integrations.menu.items() self-gates
+  -- bound unconditionally; github_stats.integrations.menu.at_click() self-gates
   -- on dashboard.menu.enable, so a disabled config just yields an empty list
   -- and the bound keymap becomes a no-op.
-  contextmenu.bind_buffer(buf, require("github_stats.integrations.menu").items, {
+  contextmenu.bind_buffer(buf, require("github_stats.integrations.menu").at_click, {
     desc = "GitHub Stats: right-click context menu",
   })
 

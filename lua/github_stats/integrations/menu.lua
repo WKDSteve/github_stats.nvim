@@ -101,19 +101,11 @@ local function export_selected(repo)
   })
 end
 
----Build the dashboard context-menu entries for the current selection.
----Returns an empty list when the integration (or the dashboard) is disabled,
----so a host can call this unconditionally.
+---@internal
+---@param selected boolean Offer what acts on the selected repository
 ---@return Ui.ContextMenu.Item[]
-function M.items()
-  if not menu_enabled() then
-    return {}
-  end
-
+local function build(selected)
   local dashboard_state = require("github_stats.dashboard.state")
-  local state = dashboard_state.get_state()
-  local selected = selected_repo(state) ~= nil
-
   local out = {}
 
   contextmenu.group(
@@ -183,6 +175,54 @@ function M.items()
   )
 
   return out
+end
+
+---Build the dashboard context-menu entries for the current selection.
+---Returns an empty list when the integration (or the dashboard) is disabled,
+---so a host can call this unconditionally.
+---@return Ui.ContextMenu.Item[]
+function M.items()
+  if not menu_enabled() then
+    return {}
+  end
+  return build(selected_repo(require("github_stats.dashboard.state").get_state()) ~= nil)
+end
+
+---@internal
+---The buffer line under the mouse pointer.
+---@return integer|nil line nil: the pointer is not on the text area of the current window; 0: below the last line
+local function clicked_line()
+  local pos = vim.fn.getmousepos()
+  local win = vim.api.nvim_get_current_win()
+  if pos.winid ~= win or pos.line < 1 then
+    return nil
+  end
+  -- Below the last line `pos.line` is still the last one; only the screen row tells. The rows are counted from the top
+  -- of the text, which the cursor's row gives: it is on screen however the window is scrolled.
+  local view = vim.fn.winsaveview()
+  local cursor_row = vim.fn.screenpos(win, view.lnum, view.col + 1).row
+  local height = vim.api.nvim_win_text_height(win, { start_row = view.topline - 1, start_vcol = view.skipcol }).all
+  return pos.screenrow > cursor_row - vim.fn.winline() + height and 0 or pos.line
+end
+
+---The entries for a right click on the dashboard (`contextmenu.bind_buffer`). The dashboard acts on its own selection,
+---not on the cursor, so the click has to select the repository under the pointer. On the header and below the last
+---repository only what is about the whole dashboard is offered, elsewhere nothing.
+---@return Ui.ContextMenu.Item[]
+function M.at_click()
+  local line = menu_enabled() and clicked_line()
+  if not line then
+    return {}
+  end
+
+  local dashboard_state = require("github_stats.dashboard.state")
+  local state = dashboard_state.get_state()
+  local index = dashboard_state.get_repo_from_line(line)
+  if state and index and index ~= state.current_index then
+    dashboard_state.set_current_index(index)
+    require("github_stats.dashboard").schedule_render(false)
+  end
+  return build(index ~= nil)
 end
 
 ---Convenience: the entries wrapped as a single nested submenu entry, for
