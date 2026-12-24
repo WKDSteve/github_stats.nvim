@@ -149,7 +149,9 @@ end
 ---@return { width: integer, height: integer, row: integer, col: integer }
 local function compute_geometry()
   local width = math.min(80, vim.o.columns - 10)
-  local height = math.min(30, vim.o.lines - 10)
+  -- At least one line: nvim_open_win() raises for 0 and below (a tmux pane of ten lines). Neovim itself keeps
+  -- `columns` at 12 or more.
+  local height = math.max(1, math.min(30, vim.o.lines - 10))
 
   return {
     width = width,
