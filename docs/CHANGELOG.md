@@ -299,6 +299,8 @@ documented as part of the features they affect in
 - Two more real doc bugs fixed in `docs/dashboard.md`: a fabricated
   "60 second cache" claim with no matching code, and a `luarepos`
   typo/broken code fence.
+- `docs/configurations/PREPARATION.md` names Neovim 0.11 as the minimum, like the
+  README and lib.nvim (it still said 0.10).
 
 ---
 
