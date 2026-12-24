@@ -315,6 +315,23 @@ describe("retention", function()
       assert.is_nil(err)
       assert.equals(42, count_of(21))
     end)
+
+    it("keeps an old file that arrives while the compaction runs", function()
+      write_day(20, 21, 42)
+      local real_query = analytics.query_metric
+      ---@diagnostic disable-next-line: duplicate-set-field
+      analytics.query_metric = function(query)
+        local stats, err = real_query(query)
+        write_day(22, 23, 7)
+        return stats, err
+      end
+      local result = retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+      analytics.query_metric = real_query
+
+      assert.equals(1, result.deleted)
+      assert.equals(42, count_of(21))
+      assert.equals(7, count_of(23))
+    end)
   end)
 end)
 

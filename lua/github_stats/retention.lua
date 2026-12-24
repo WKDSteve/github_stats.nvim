@@ -123,6 +123,11 @@ function M.compact_metric(repo, metric, opts)
   -- know what a sync tool, another machine or another Neovim put there since it was filled, and such a file would be
   -- deleted without its days ever reaching the archive.
   storage.invalidate(repo, metric)
+  -- And listed first, read second: a file that arrives in between is read (or not) but never deleted unread.
+  local files, list_err = storage.list_metric_files(repo, metric)
+  if list_err then
+    return { archived = 0, deleted = 0, freed_bytes = 0 }, list_err
+  end
 
   local stats, err = analytics.query_metric({ repo = repo, metric = metric, time_range = "all" })
   if not stats then
@@ -176,11 +181,6 @@ function M.compact_metric(repo, metric, opts)
   -- Delete raw fetch files whose own fetch day is <= cutoff: every date such
   -- a file could contain is <= its own fetch day (the API's window looks
   -- backward, never forward), so all of it is already folded in above.
-  local files, list_err = storage.list_metric_files(repo, metric)
-  if list_err then
-    return { archived = newly_archived, deleted = 0, freed_bytes = 0 }, list_err
-  end
-
   local deleted, freed = 0, 0
   for _, file in ipairs(files) do
     if file.date <= cutoff then
