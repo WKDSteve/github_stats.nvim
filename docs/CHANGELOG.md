@@ -25,6 +25,8 @@ documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
 ### Fixed
+- **The right-click menu acts on the repository that was clicked**: details, force-refresh and export took the one
+  selected before. The click now selects the repository; on the header and below the last one these entries are left out
 - **Rebuilding the digests no longer freezes the editor**: out-of-date digests were all rebuilt in one go at the start
   of the background cycle and after a sync (26 repositories: 3 s when the files were not in the system's cache yet), and
   after a fetch one repository at a time (up to 0.3 s each). Both now give the editor back about every 10 ms

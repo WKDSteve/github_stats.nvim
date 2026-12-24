@@ -202,5 +202,6 @@ context-menu entry list one-to-one with the dashboard's own keymaps
 details"/"Export selected…" only appear with a repo selected) and on
 `dashboard.menu.enable` (default `true`). `dashboard/init.lua`'s `M.open`
 binds the trigger unconditionally via `ui.contextmenu.bind_buffer`
-(`<RightMouse>`, opened through `ui.contextmenu`) — a disabled config
+(`<RightMouse>`, opened through `ui.contextmenu`) with `M.at_click()`, which
+selects the repository under the pointer first — a disabled config
 degrades to a no-op, never an error.
