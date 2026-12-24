@@ -438,6 +438,14 @@ local function commit_and_push(s, path, message, on_done)
   local function failed(res)
     on_done(false, proc.reason(res), false)
   end
+  -- A rebase left half way (by an earlier version, or by hand) is the user's to finish: a commit now would go into it,
+  -- and the abort below would throw it away together with what was repaired so far.
+  for _, name in ipairs({ "rebase-merge", "rebase-apply" }) do
+    if vim.fn.isdirectory(s.dir .. "/.git/" .. name) == 1 then
+      local hint = "a rebase in %s is not finished: git rebase --continue, or --abort, there"
+      return on_done(false, hint:format(s.dir), false)
+    end
+  end
   local function rebase_and_push()
     git.run_async({ "pull", "--rebase", "--quiet" }, opts, function(rebase)
       if not rebase.ok then
