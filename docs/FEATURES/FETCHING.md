@@ -29,8 +29,14 @@ Inside the interval, a repository **without any stored data** (just added to `re
 found through `watch_users`) is still fetched at once, with one info line naming it ("Fetching 1 new
 repository: owner/name"; shown in a background cycle too). Everything else keeps waiting for its
 interval, and such a partial fetch leaves `last_fetch.json` alone, so it never pushes the regular
-full fetch out. A repository whose fetch keeps failing has no data and is therefore retried by every
-unforced fetch; fix or remove it from `repos`.
+full fetch out.
+A repository whose fetch had an error while others arrived is tried again **before** the interval is over, on its
+own: after about one hour, then after two, four and eight more (55 minutes, doubled per failure, never more than the
+interval). The ones that arrived are not fetched again for it. A repository that always fails (deleted, no push
+access) thus costs four extra attempts on its first day and afterwards only its place in the regular fetch, also when
+it never got any data; a success, also one of the dashboard's `f`, clears it. `last_fetch.json` holds the failures
+(`failed`: start of the last attempt and number of failures per repository), so all open Neovims and the CLI share
+them: an attempt is noted before it starts, and a second instance does not repeat it.
 A fetch in which nothing at all arrived (no network) does not count as the last one either: the next cycle tries again.
 `fetcher.last_fetch_summary` records per-repo/metric
 errors, surfaced by `:GithubStats debug`. Manual fetches report live

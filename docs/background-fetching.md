@@ -85,7 +85,8 @@ end
 `fetch_interval_hours` (existing config) still governs when a fetch is
 *actually due* — that check lives entirely in
 [`fetcher.lua`](../lua/github_stats/fetcher.lua)'s `should_fetch()` and is
-untouched by this feature.
+untouched by this feature. In between, a cycle fetches only new repositories
+and ones whose last fetch failed ([FETCHING.md](FEATURES/FETCHING.md)).
 
 The timer's own period is a *derived* value, not a new config knob: `min(60,
 fetch_interval_hours * 60)` minutes. It controls how often the plugin

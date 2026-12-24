@@ -736,6 +736,153 @@ describe("fetcher", function()
       assert.equals(8, #api_calls)
     end)
 
+    describe("one repository fails while others arrive", function()
+      local json = require("lib.nvim.fs.json")
+      local HOUR = 3600
+
+      local function state_file()
+        return tmp_dir .. "/last_fetch.json"
+      end
+
+      ---Run one background cycle to its end; the repositories asked for, sorted, each once.
+      ---@return string[]
+      local function cycle()
+        api_calls = {}
+        local done = false
+        fetcher.fetch_all(false, function()
+          done = true
+        end, { background = true })
+        wait_for(function()
+          return done
+        end)
+        assert.is_true(done)
+        local seen = {}
+        for _, call in ipairs(api_calls) do
+          seen[call.repo] = true
+        end
+        local repos = vim.tbl_keys(seen)
+        table.sort(repos)
+        return repos
+      end
+
+      ---As if `seconds` had passed: every time in the state file moves back.
+      local function pass_time(seconds)
+        local state = json.read(state_file())
+        state.timestamp = state.timestamp and state.timestamp - seconds
+        for _, entry in pairs(state.failed or {}) do
+          entry.at = entry.at - seconds
+        end
+        json.write(state_file(), state)
+      end
+
+      local function beta_fails(broken)
+        api_responder = function(repo)
+          if broken and repo == "owner/beta" then
+            return nil, "GitHub API error: HTTP 404: Not Found"
+          end
+          return { count = 1, uniques = 1, clones = {} }, nil
+        end
+      end
+
+      before_each(function()
+        seed_data()
+        beta_fails(true)
+        assert.same({ "owner/alpha", "owner/beta" }, cycle())
+      end)
+
+      it("tries only that one again, an hour later, and then leaves it alone", function()
+        assert.same({}, cycle())
+        pass_time(HOUR)
+        beta_fails(false)
+        local stamp = json.read(state_file()).timestamp
+        assert.same({ "owner/beta" }, cycle())
+        assert.equals(4, #api_calls)
+        assert.equals(stamp, json.read(state_file()).timestamp)
+        assert.is_nil(json.read(state_file()).failed)
+        pass_time(HOUR)
+        assert.same({}, cycle())
+      end)
+
+      it("waits longer after every failure: 4 retries in the first day, none in the hours of later days", function()
+        local at = {}
+        for hour = 1, 23 do
+          pass_time(HOUR)
+          if #cycle() > 0 then
+            at[#at + 1] = hour
+          end
+        end
+        assert.same({ 1, 3, 7, 15 }, at)
+        pass_time(HOUR)
+        assert.same({ "owner/alpha", "owner/beta" }, cycle())
+        for _ = 1, 23 do
+          pass_time(HOUR)
+          assert.same({}, cycle())
+        end
+      end)
+
+      it("holds back a failing repository that never got any data too", function()
+        vim.fn.delete(config.get_storage_root(), "rf")
+        seed_data({ "owner/alpha" })
+        assert.same({}, cycle())
+        pass_time(HOUR)
+        assert.same({ "owner/beta" }, cycle())
+        assert.same({}, cycle())
+      end)
+
+      it("a second Neovim in the same moment does not fetch it as well", function()
+        pass_time(HOUR)
+        package.loaded["github_stats.fetcher"] = nil
+        local other = require("github_stats.fetcher")
+        api_calls = {}
+        local done = 0
+        for _, instance in ipairs({ fetcher, other }) do
+          instance.fetch_all(false, function()
+            done = done + 1
+          end, { background = true })
+        end
+        wait_for(function()
+          return done == 2
+        end)
+        assert.equals(2, done)
+        assert.equals(4, #api_calls)
+      end)
+
+      it("a retry keeps a full fetch another Neovim noted meanwhile", function()
+        pass_time(HOUR)
+        local newer = os.time()
+        api_responder = function()
+          json.write(state_file(), { timestamp = newer, failed = { ["owner/gamma"] = { at = newer, tries = 1 } } })
+          return { count = 1 }, nil
+        end
+        assert.same({ "owner/beta" }, cycle())
+        local state = json.read(state_file())
+        assert.equals(newer, state.timestamp)
+        assert.same({ ["owner/gamma"] = { at = newer, tries = 1 } }, state.failed)
+      end)
+
+      it("a refresh of the repository by hand clears it", function()
+        beta_fails(false)
+        local done = false
+        fetcher.fetch_repo("owner/beta", function()
+          done = true
+        end)
+        wait_for(function()
+          return done
+        end)
+        pass_time(HOUR)
+        assert.same({}, cycle())
+      end)
+
+      it("reads a state file from before, and ignores a broken failure list", function()
+        for _, failed in ipairs({ "null", '"x"', "[1]", '{"owner/beta":3}', '{"owner/beta":{"at":"x","tries":1}}' }) do
+          vim.fn.writefile({ ('{"timestamp":%d,"failed":%s}'):format(os.time(), failed) }, state_file())
+          assert.same({}, cycle())
+        end
+        vim.fn.writefile({ ('{"timestamp":%d}'):format(os.time()) }, state_file())
+        assert.same({}, cycle())
+      end)
+    end)
+
     it("tries again at the next cycle when nothing at all could be fetched", function()
       seed_data()
       api_responder = function()
