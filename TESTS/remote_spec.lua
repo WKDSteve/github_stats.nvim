@@ -693,6 +693,46 @@ describe("remote", function()
       -- a local path, not github.com: no name to find
       assert.is_nil(remote.repo_of(s))
     end)
+
+    describe("a changed config.json", function()
+      local saved
+
+      before_each(function()
+        saved = { vim.env.GIT_CONFIG_GLOBAL, vim.env.GIT_CONFIG_NOSYSTEM }
+        vim.env.GIT_CONFIG_GLOBAL, vim.env.GIT_CONFIG_NOSYSTEM = env.GIT_CONFIG_GLOBAL, "1"
+        git({ "config", "user.name", "spec" }, tmp .. "/vault")
+        git({ "config", "user.email", "spec@example.invalid" }, tmp .. "/vault")
+      end)
+
+      after_each(function()
+        vim.env.GIT_CONFIG_GLOBAL, vim.env.GIT_CONFIG_NOSYSTEM = saved[1], saved[2]
+      end)
+
+      ---@param file string
+      ---@param text string
+      local function workflow_pushes(file, text)
+        vim.fn.mkdir(vim.fs.dirname(tmp .. "/writer/" .. file), "p")
+        vim.fn.writefile({ text }, tmp .. "/writer/" .. file)
+        git({ "add", file }, tmp .. "/writer")
+        git({ "commit", "--quiet", "-m", "from elsewhere" }, tmp .. "/writer")
+        git({ "push", "--quiet", "origin", "HEAD:main" }, tmp .. "/writer")
+      end
+
+      it("is pushed by the next sync when the network was away the first time", function()
+        vim.fn.writefile({ '{"repos":["me/a"]}' }, tmp .. "/vault/config.json")
+        assert(vim.uv.fs_rename(tmp .. "/origin.git", tmp .. "/offline.git"))
+        assert.is_false(sync().ok)
+        assert(vim.uv.fs_rename(tmp .. "/offline.git", tmp .. "/origin.git"))
+        workflow_pushes("data/new.json", "{}")
+
+        local second = sync()
+
+        assert.is_true(second.ok, second.err)
+        assert.equals(1, vim.fn.filereadable(tmp .. "/vault/data/new.json"))
+        git({ "pull", "--quiet", "origin", "main" }, tmp .. "/writer")
+        assert.equals('{"repos":["me/a"]}', vim.trim(vim.fn.readfile(tmp .. "/writer/config.json")[1]))
+      end)
+    end)
   end)
 
   describe("fetcher in remote mode", function()
