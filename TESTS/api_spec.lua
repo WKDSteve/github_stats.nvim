@@ -342,6 +342,30 @@ describe("api", function()
         assert.is_truthy(tostring(err):match(pattern), tostring(err))
       end
     end)
+
+    it("reports a response without data as an error, never as a silent success", function()
+      for name, response in pairs({
+        ["empty body"] = { status = 200, body = "" },
+        ["no content"] = { status = 204, body = "" },
+        ["null body"] = { status = 200, body = "null" },
+        ["bare value"] = { status = 200, body = '"ok"' },
+        ["still computed"] = { status = 202, body = "{}" },
+      }) do
+        responder = function()
+          return true, { status = response.status, status_text = "", headers = {}, body = response.body }
+        end
+        local answered, data, err
+        api.fetch_metric_async("owner/repo", "referrers", function(d, e)
+          answered, data, err = true, d, e
+        end)
+        wait_for(function()
+          return answered
+        end)
+
+        assert.is_nil(data, name)
+        assert.equals(("GitHub API error: HTTP %d: no data in the response"):format(response.status), err, name)
+      end
+    end)
   end)
 
   describe("fetch_all_metrics", function()

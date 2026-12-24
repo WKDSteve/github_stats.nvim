@@ -7,6 +7,7 @@
 
 local config = require("github_stats.config")
 local github = require("lib.nvim.net.github")
+local null = require("lib.lua.null")
 
 local M = {}
 
@@ -45,7 +46,7 @@ end
 ---newer (health.lua checks it); a redirect is an error since 7ab808d.
 ---@param path string API path (`/repos/...`), resolved against the GitHub API base
 ---@param token string|nil GitHub token; the request is unauthenticated when nil
----@param callback fun(data: table|nil, err: string|nil)
+---@param callback fun(data: table|nil, err: string|nil, status: integer|nil)
 local function fetch_json(path, token, callback)
   local cfg = config.get() or {}
 
@@ -59,7 +60,7 @@ local function fetch_json(path, token, callback)
       callback(nil, err)
       return
     end
-    callback(result.data, nil)
+    callback(result.data, nil, result.status)
   end)
 end
 
@@ -101,7 +102,15 @@ function M.fetch_metric_async(repo, metric, callback)
     return
   end
 
-  fetch_json(path, token, callback)
+  fetch_json(path, token, function(data, err, status)
+    -- An empty body, a JSON null or a bare value (a proxy, an answer still being computed) is no data: handed on,
+    -- it was neither stored nor reported, or stored as a snapshot that hides the last good one.
+    if not err and (type(data) ~= "table" or null.is_null(data) or status == 202) then
+      callback(nil, string.format("GitHub API error: HTTP %s: no data in the response", tostring(status)))
+      return
+    end
+    callback(data, err)
+  end)
 end
 
 --- CDX: no in-repo callers (fetcher.lua fetches metrics individually); kept
