@@ -79,7 +79,9 @@ function M.execute(args)
 
   local target = parts[1]
   local metric = parts[2]
-  local filepath = parts[3]
+  -- Everything after the metric: the dashboard's prompt hands a path with spaces over as it was typed, and its first
+  -- word alone names another file.
+  local filepath = vim.trim(args.args):match("^%S+%s+%S+%s+(.+)$") or parts[3]
 
   -- Validate metric
   if metric ~= "clones" and metric ~= "views" and metric ~= "both" then
