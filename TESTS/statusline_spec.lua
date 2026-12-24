@@ -217,6 +217,28 @@ describe("github_stats.statusline", function()
     assert.equals("function", type(statusline.lualine_component))
     assert.equals("string", type(statusline.lualine_component()))
   end)
+
+  it("does not repeat a failing query on every redraw", function()
+    local analytics = require("github_stats.analytics")
+    real_query = real_query or analytics.query_metric
+    local queries = 0
+    analytics.query_metric = function()
+      queries = queries + 1
+      return nil, "1 of 400 file(s) unreadable"
+    end
+    local dir = vim.fs.normalize(vim.fn.tempname())
+    vim.fn.mkdir(dir .. "/.git", "p")
+    vim.fn.writefile({ "ref: refs/heads/main" }, dir .. "/.git/HEAD")
+    vim.fn.writefile({ '[remote "origin"]', "\turl = https://github.com/acme/widget.git" }, dir .. "/.git/config")
+    config.set_discovered_repos({ "acme/widget" })
+    local buf = buf_in(dir)
+    local first, second = statusline.status(buf), statusline.status(buf)
+    config.set_discovered_repos({})
+    vim.fn.delete(dir, "rf")
+
+    assert.same({ "", "" }, { first, second })
+    assert.equals(1, queries)
+  end)
 end)
 
 vim.fn.delete(_G.__gh_stats_spec_tmp or "", "rf")
