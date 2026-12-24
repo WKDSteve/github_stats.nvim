@@ -879,6 +879,61 @@ describe("remote", function()
     end)
   end)
 
+  describe("create.copy_tree", function()
+    local create, seed, dir
+
+    before_each(function()
+      create = require("github_stats.remote.create")
+      seed, dir = tmp .. "/seed", tmp .. "/new"
+      vim.fn.mkdir(seed .. "/data", "p")
+      vim.fn.mkdir(dir .. "/data", "p")
+      vim.fn.writefile({ "new" }, seed .. "/data/a.json")
+    end)
+
+    it("leaves the old file, or none, when a copy breaks off", function()
+      local loop = vim.uv or vim.loop
+      local real = loop.fs_copyfile
+      for _, old in ipairs({ true, false }) do
+        os.remove(dir .. "/data/a.json")
+        if old then
+          vim.fn.writefile({ "old" }, dir .. "/data/a.json")
+        end
+        -- a disk that is full after the first bytes
+        loop.fs_copyfile = function(_, target)
+          vim.fn.writefile({ "n" }, target, "b")
+          return nil, "ENOSPC: no space left on device", "ENOSPC"
+        end
+        local ran, copied, err = pcall(create.copy_tree, seed, dir)
+        loop.fs_copyfile = real
+        assert.is_true(ran, copied)
+        assert.equals(0, copied)
+        assert.matches("copying data/a%.json failed: ENOSPC", err)
+        assert.same(old and { "a.json" } or {}, vim.fn.readdir(dir .. "/data"))
+        if old then
+          assert.same({ "old" }, vim.fn.readfile(dir .. "/data/a.json"))
+        end
+      end
+    end)
+
+    it("replaces a file that is there, with the mode of the new one, and keeps a link one", function()
+      vim.fn.writefile({ "linked" }, seed .. "/data/b.json")
+      vim.fn.writefile({ "old" }, dir .. "/data/a.json")
+      vim.fn.writefile({ "old" }, dir .. "/real.json")
+      local loop = vim.uv or vim.loop
+      loop.fs_chmod(seed .. "/data/a.json", 384) -- 0600
+      local linked = loop.fs_symlink(dir .. "/real.json", dir .. "/data/b.json")
+      assert.equals(2, (create.copy_tree(seed, dir)))
+      assert.same({ "new" }, vim.fn.readfile(dir .. "/data/a.json"))
+      if vim.fn.has("win32") == 0 then
+        assert.equals(384, loop.fs_stat(dir .. "/data/a.json").mode % 512)
+      end
+      if linked then -- Windows makes links for an administrator only
+        assert.equals("link", loop.fs_lstat(dir .. "/data/b.json").type)
+        assert.same({ "linked" }, vim.fn.readfile(dir .. "/real.json"))
+      end
+    end)
+  end)
+
   describe("create.create", function()
     it("commits and creates the private repository with gh, pushing the first commit", function()
       local dir = tmp .. "/made"
