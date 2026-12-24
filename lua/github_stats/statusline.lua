@@ -99,6 +99,9 @@ local function views_this_week(slug)
 
   local ok_query, stats, err = pcall(analytics.query_metric, { repo = slug, metric = "views", time_range = "7d" })
   if not ok_query or err or type(stats) ~= "table" then
+    -- Remembered like an answer: one unreadable file fails the query, and without this every redraw read the whole
+    -- history again (a failed read is not memoised either).
+    count_cache[slug] = { count = 0, expires_at = now + TTL_SECONDS }
     return nil
   end
 
