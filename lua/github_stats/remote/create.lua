@@ -76,13 +76,15 @@ local function entries(root)
   return list
 end
 
----Copy every file under `from` into `to` (not `.git`). Existing files in `to` are overwritten.
+---Copy every file under `from` into `to` (not `.git`). Existing files in `to` are overwritten, each once its copy is
+---complete: one that fails leaves the old file, or none. (A lib.nvim before 2026-12-24 writes straight into the target.)
 ---@param from string
 ---@param to string
 ---@return integer copied
 ---@return string|nil err
 function M.copy_tree(from, to)
   local copied = 0
+  local copy_file = require("lib.nvim.cross.fs.mutate").copy_file
   for _, entry in ipairs(entries(from)) do
     local name, kind = entry.name, entry.kind
     local first = name:match("^[^/\\]+")
@@ -93,7 +95,7 @@ function M.copy_tree(from, to)
         vim.fn.mkdir(dst, "p")
       elseif kind == "file" then
         vim.fn.mkdir(vim.fs.dirname(dst), "p")
-        local ok, err = uv.fs_copyfile(src, dst)
+        local ok, err = copy_file(src, dst)
         if not ok then
           return copied, ("copying %s failed: %s"):format(name, tostring(err))
         end
