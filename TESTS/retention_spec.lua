@@ -280,6 +280,42 @@ describe("retention", function()
       assert.equals(0, vim.tbl_count(summary.errors))
     end)
   end)
+
+  -- The history folder is shared: a sync tool or another Neovim adds files this session has not read.
+  describe("files that arrive from outside this session", function()
+    ---One fetch file of `views`, `offset` days old, holding a single day.
+    ---@param offset integer age of the fetch in days
+    ---@param day integer age of the day it holds
+    ---@param count integer
+    local function write_day(offset, day, count)
+      local dir = storage.get_metric_dir(REPO, "views")
+      vim.fn.mkdir(dir, "p")
+      json.write(dir .. "/" .. date_str(offset) .. "T12-00-00.json", {
+        timestamp = date_str(offset) .. "T12:00:00Z",
+        data = { views = { { timestamp = date_str(day) .. "T00:00:00Z", count = count, uniques = 1 } } },
+      })
+    end
+
+    ---@param day integer
+    ---@return integer|nil
+    local function count_of(day)
+      storage.invalidate()
+      local stats = assert(analytics.query_metric({ repo = REPO, metric = "views", time_range = "all" }))
+      local entry = stats.daily_breakdown[date_str(day)]
+      return entry and entry.count
+    end
+
+    it("archives the days of an old file that was synced in after the history was read", function()
+      write_day(2, 3, 5)
+      analytics.query_metric({ repo = REPO, metric = "views", time_range = "all" }) -- fills the read memo
+      write_day(20, 21, 42)
+
+      local _, err = retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      assert.is_nil(err)
+      assert.equals(42, count_of(21))
+    end)
+  end)
 end)
 
 ---@diagnostic disable: undefined-global
