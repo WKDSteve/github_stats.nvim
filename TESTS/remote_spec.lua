@@ -860,6 +860,36 @@ describe("remote", function()
       assert.matches("not empty", assert(err))
       assert.is_nil(call_of("gh repo create"))
     end)
+
+    it("leaves no folder that reads as a clone in use when gh cannot create the repository", function()
+      local seed = tmp .. "/seed"
+      vim.fn.mkdir(seed .. "/data", "p")
+      vim.fn.writefile({ "{}" }, seed .. "/data/day.json")
+      local dir = tmp .. "/vault"
+      answer("git -C " .. dir .. " init", function()
+        vim.fn.mkdir(dir .. "/.git", "p")
+        return {}
+      end)
+      answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer("gh repo create", { ok = false, code = 1, stderr = "GraphQL: Name already exists" })
+
+      local ok, err = require("github_stats.remote.create").create({ repo = "me/data", dir = dir, seed_dir = seed })
+
+      assert.is_false(ok)
+      assert.matches("Name already exists", assert(err))
+      assert.equals("unset", remote.status(remote.resolve({}, {})))
+      assert.equals(1, vim.fn.filereadable(seed .. "/data/day.json"))
+    end)
+
+    it("keeps the folder when only the push failed: the repository exists", function()
+      local dir = tmp .. "/vault"
+      answer("git -C " .. dir .. " remote get-url", { stdout = "https://github.com/me/data.git" })
+      answer("gh repo create", { ok = false, code = 1, stderr = "failed to push" })
+
+      assert.is_false((require("github_stats.remote.create").create({ repo = "me/data", dir = dir })))
+
+      assert.equals(1, vim.fn.filereadable(dir .. "/config.json"))
+    end)
   end)
 
   describe("wizard", function()
