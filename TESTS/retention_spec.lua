@@ -333,6 +333,26 @@ describe("retention", function()
       assert.equals(7, count_of(23))
     end)
 
+    it("keeps a file whose days are not in the archive", function()
+      -- Fetched while the clock was behind: an old name, but a day that is not archived yet.
+      write_day(20, 3, 42)
+      -- No usable timestamp: analytics skips the record, so its day never reached the archive.
+      local path = storage.get_metric_dir(REPO, "views") .. "/" .. date_str(30) .. "T12-00-00.json"
+      vim.fn.writefile({
+        ('{"timestamp":null,"data":{"views":[{"timestamp":"%sT00:00:00Z","count":7,"uniques":1}]}}'):format(date_str(31)),
+      }, path)
+      write_day(21, 22, 5)
+
+      local result, err = retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      assert.is_nil(err)
+      assert.equals(1, result.archived)
+      assert.equals(1, result.deleted)
+      assert.equals(1, vim.fn.filereadable(path))
+      assert.equals(42, count_of(3))
+      assert.equals(5, count_of(22))
+    end)
+
     it("takes the finished day of a file synced in after an unfinished one was archived", function()
       -- An archive that exists for a long time, as on any machine that ran for more than two weeks.
       json.write(storage.get_metric_dir(REPO, "views") .. "/_archive.json", {

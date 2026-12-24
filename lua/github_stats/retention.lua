@@ -108,6 +108,29 @@ local function load_archive(dir, metric)
     str_format("archive %s unreadable or malformed: %s (original kept at %s)", path, tostring(read_err), backup_path)
 end
 
+---@internal
+---Whether every day a raw fetch file holds is in the archive. The file's own fetch day says so as long as the clock was
+---right and the record is whole; a file named by a clock that was behind holds later days, and one without a usable
+---`timestamp` is skipped by analytics, so its days were never folded in.
+---@param path string
+---@param metric "clones"|"views"
+---@param archived table<string, any> archived days
+---@return boolean
+local function is_archived(path, metric, archived)
+  local record = require("lib.nvim.fs.json").read(path)
+  if type(record) ~= "table" then
+    return false
+  end
+  local items = type(record.data) == "table" and record.data[metric] or nil
+  for _, item in ipairs(type(items) == "table" and items or {}) do
+    local date = type(item) == "table" and type(item.timestamp) == "string" and date_of(item.timestamp) or ""
+    if date ~= "" and not archived[date] then
+      return false
+    end
+  end
+  return true
+end
+
 ---Compact one repo/metric pair. Only meaningful for "clones"/"views" --
 ---these are the only metrics analytics.lua aggregates across the full
 ---history rather than reading just the latest file.
@@ -163,11 +186,9 @@ function M.compact_metric(repo, metric, opts)
         corrected = corrected + 1
       end
     elseif date <= cutoff then
-      table.insert(archive.data[metric], {
-        timestamp = date .. "T00:00:00Z",
-        count = day_stats.count,
-        uniques = day_stats.uniques,
-      })
+      local entry = { timestamp = date .. "T00:00:00Z", count = day_stats.count, uniques = day_stats.uniques }
+      table.insert(archive.data[metric], entry)
+      archived_dates[date] = entry
       newly_archived = newly_archived + 1
     end
   end
@@ -192,9 +213,10 @@ function M.compact_metric(repo, metric, opts)
   -- Delete raw fetch files whose own fetch day is <= cutoff: every date such
   -- a file could contain is <= its own fetch day (the API's window looks
   -- backward, never forward), so all of it is already folded in above.
+  -- Checked per file all the same (is_archived): a deleted day is gone for good.
   local deleted, freed = 0, 0
   for _, file in ipairs(files) do
-    if file.date <= cutoff then
+    if file.date <= cutoff and is_archived(file.path, metric, archived_dates) then
       if dry_run then
         deleted = deleted + 1
         freed = freed + file.size
