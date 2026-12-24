@@ -9,11 +9,12 @@ local storage = require("github_stats.storage")
 
 local M = {}
 
--- GitHub's traffic API reports at most a rolling 14-day window per fetch;
--- this is a defensive bound on a single stored record's item array, not a
--- realistic expectation, so a corrupted or hand-edited file with a huge
--- array cannot make every render aggregate it in full (SEC-33).
-local MAX_ITEMS_PER_RECORD = 1000
+-- GitHub's traffic API reports at most a rolling 14-day window per fetch, but
+-- the archive retention folds old days into is one record with an item per day
+-- for as long as the plugin runs. This is a defensive bound on a single stored
+-- record's item array (100 years of days), so a corrupted or hand-edited file
+-- with a huge array cannot make every render aggregate it in full (SEC-33).
+local MAX_ITEMS_PER_RECORD = 36600
 
 ---@internal
 ---Parse ISO date string to timestamp
