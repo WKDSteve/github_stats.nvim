@@ -748,6 +748,29 @@ describe("remote", function()
         assert.equals(1, vim.fn.isdirectory(vault .. "/.git/rebase-merge"))
       end)
 
+      it("does not abort a rebase the user started after the sync looked for one", function()
+        local vault = tmp .. "/vault"
+        vim.fn.writefile({ '{"repos":["me/a"]}' }, vault .. "/config.json")
+        git({ "commit", "--quiet", "-am", "own" }, vault)
+        workflow_pushes("config.json", '{"repos":["me/b"]}')
+        local started
+        remote.git = setmetatable({
+          run_async = function(args, opts, on_done)
+            return real_git.run_async(args, opts, function(res)
+              if args[1] == "rev-list" and not started then
+                started = vim.system({ "git", "pull", "--quiet", "--rebase" }, { cwd = vault, env = env }):wait(30000).code
+              end
+              on_done(res)
+            end)
+          end,
+        }, { __index = real_git })
+
+        assert.is_false(sync().ok)
+
+        assert.are_not.equal(0, started or 0)
+        assert.equals(1, vim.fn.isdirectory(vault .. "/.git/rebase-merge"))
+      end)
+
       it("stays readable when another machine changed the same line", function()
         vim.fn.writefile({ '{"repos":["me/a"]}' }, tmp .. "/vault/config.json")
         workflow_pushes("config.json", '{"repos":["me/b"]}')
@@ -882,7 +905,9 @@ describe("remote", function()
       vim.fn.writefile({ "{}" }, seed .. "/data/day.json")
       local dir = tmp .. "/vault"
       answer("git -C " .. dir .. " init", function()
-        vim.fn.mkdir(dir .. "/.git", "p")
+        vim.fn.mkdir(dir .. "/.git/objects", "p")
+        vim.fn.writefile({ "x" }, dir .. "/.git/objects/blob")
+        assert(vim.uv.fs_chmod(dir .. "/.git/objects/blob", 292)) -- 0444: git's objects are read-only
         return {}
       end)
       answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
@@ -893,7 +918,41 @@ describe("remote", function()
       assert.is_false(ok)
       assert.matches("Name already exists", assert(err))
       assert.equals("unset", remote.status(remote.resolve({}, {})))
+      assert.equals(0, vim.fn.isdirectory(dir))
       assert.equals(1, vim.fn.filereadable(seed .. "/data/day.json"))
+    end)
+
+    it("takes back only what it wrote: a file added or changed while gh ran stays", function()
+      local dir = tmp .. "/vault"
+      vim.fn.mkdir(dir, "p")
+      answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer("gh repo create", function()
+        vim.fn.mkdir(dir .. "/.git", "p")
+        vim.fn.writefile({ "mine" }, dir .. "/.github/notes.txt")
+        vim.fn.writefile({ '{"repos":["me/changed-by-hand"]}' }, dir .. "/config.json")
+        return { ok = false, code = 1, stderr = "HTTP 401" }
+      end)
+
+      assert.is_false((require("github_stats.remote.create").create({ repo = "me/data", dir = dir })))
+
+      assert.same({ "mine" }, vim.fn.readfile(dir .. "/.github/notes.txt"))
+      assert.same({ '{"repos":["me/changed-by-hand"]}' }, vim.fn.readfile(dir .. "/config.json"))
+      local left = vim.fn.readdir(dir)
+      table.sort(left)
+      assert.same({ ".github", "config.json" }, left)
+      assert.same({ "notes.txt" }, vim.fn.readdir(dir .. "/.github"))
+    end)
+
+    it("leaves an empty folder that was there before", function()
+      local dir = tmp .. "/vault"
+      vim.fn.mkdir(dir, "p")
+      answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer("gh repo create", { ok = false, code = 1, stderr = "HTTP 401" })
+
+      assert.is_false((require("github_stats.remote.create").create({ repo = "me/data", dir = dir })))
+
+      assert.equals(1, vim.fn.isdirectory(dir))
+      assert.same({}, vim.fn.readdir(dir))
     end)
 
     it("keeps the folder when only the push failed: the repository exists", function()

@@ -425,6 +425,9 @@ function M.pull(s, on_done)
   end)
 end
 
+---What the reflog of the clone calls a rebase that `commit_and_push` started (`GIT_REFLOG_ACTION`).
+local REFLOG_ACTION = "github_stats.nvim sync"
+
 ---Commit `path` when it changed, rebase onto what the workflow pushed in the meantime, push. Nothing to commit is a
 ---success with `pushed = false`.
 ---@param s GHStats.Storage
@@ -447,12 +450,21 @@ local function commit_and_push(s, path, message, on_done)
     end
   end
   local function rebase_and_push()
-    git.run_async({ "pull", "--rebase", "--quiet" }, opts, function(rebase)
+    local pull_opts = vim.deepcopy(opts)
+    pull_opts.env.GIT_REFLOG_ACTION = REFLOG_ACTION
+    git.run_async({ "pull", "--rebase", "--quiet" }, pull_opts, function(rebase)
       if not rebase.ok then
         -- A conflict stops the rebase half way: detached, with conflict markers in config.json, which the plugin then
-        -- cannot read. Back to the own commit; without a rebase in progress this only says so.
-        git.run_async({ "rebase", "--abort" }, opts, function()
-          failed(rebase)
+        -- cannot read. Back to the own commit; without a rebase in progress this only says so. Only a rebase of our
+        -- own, though: the pull fails as well when the user started one since the check above, and that one stays.
+        local last_action = { "log", "--walk-reflogs", "-1", "--no-show-signature", "--format=%gs", "HEAD" }
+        git.run_async(last_action, opts, function(last)
+          if not last.ok or not vim.startswith(last.stdout or "", REFLOG_ACTION) then
+            return failed(rebase)
+          end
+          git.run_async({ "rebase", "--abort" }, opts, function()
+            failed(rebase)
+          end)
         end)
         return
       end

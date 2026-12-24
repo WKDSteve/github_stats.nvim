@@ -157,6 +157,56 @@ function M.scaffold(dir, opts)
   return true, nil, copied
 end
 
+---@class GHStats.Remote.Written what `create` put into its folder
+---@field files table<string, { size: integer, sec: integer, nsec: integer }> relative path -> its state when written
+---@field dirs string[] relative paths, parents before their children
+
+---@param path string
+---@return { size: integer, sec: integer, nsec: integer }|nil
+local function file_state(path)
+  local stat = uv.fs_lstat(path)
+  return stat and { size = stat.size, sec = stat.mtime.sec, nsec = stat.mtime.nsec } or nil
+end
+
+---Everything below `dir` as it is now.
+---@param dir string
+---@return GHStats.Remote.Written
+local function written_files(dir)
+  local written = { files = {}, dirs = {} }
+  for name, kind in vim.fs.dir(dir, { depth = math.huge }) do
+    if kind == "directory" then
+      written.dirs[#written.dirs + 1] = name
+    else
+      written.files[name] = file_state(dir .. "/" .. name)
+    end
+  end
+  table.sort(written.dirs)
+  return written
+end
+
+---Take back what `create` made in `dir`: the `.git` of its `git init`, the files it wrote and the folders that are empty
+---then. Never the whole folder at once: creating the repository on GitHub takes seconds in which the editor goes on, and
+---a file that was added or changed meanwhile is the user's.
+---@param dir string
+---@param written GHStats.Remote.Written
+---@param existed boolean the (empty) folder was there before
+---@return nil
+local function take_back(dir, written, existed)
+  vim.fn.delete(dir .. "/.git", "rf")
+  for name, state in pairs(written.files) do
+    if vim.deep_equal(file_state(dir .. "/" .. name), state) then
+      os.remove(dir .. "/" .. name)
+    end
+  end
+  -- "d" only removes an empty folder
+  for i = #written.dirs, 1, -1 do
+    vim.fn.delete(dir .. "/" .. written.dirs[i], "d")
+  end
+  if not existed then
+    vim.fn.delete(dir, "d")
+  end
+end
+
 ---Create the data repository: files, first commit, private GitHub repository, push.
 ---@param opts GHStats.Remote.CreateOpts
 ---@return boolean ok
@@ -164,12 +214,17 @@ end
 ---@return integer copied
 function M.create(opts)
   local dir = opts.dir
-  if vim.fn.isdirectory(dir) == 1 and #vim.fn.readdir(dir) > 0 then
+  local existed = vim.fn.isdirectory(dir) == 1
+  if existed and #vim.fn.readdir(dir) > 0 then
     return false, ("%s exists and is not empty"):format(dir), 0
   end
   local ok, err, copied = M.scaffold(dir, opts)
   if not ok then
     return false, err, copied
+  end
+  local written = written_files(dir)
+  if uv.fs_lstat(dir .. "/.git") then
+    return false, ("%s became a git repository meanwhile"):format(dir), copied
   end
 
   local steps = {
@@ -196,9 +251,9 @@ function M.create(opts)
     if not res.ok then
       -- Without an origin the repository was not created. The folder must not stay: a `.git` in it reads as a clone
       -- in use, so the plugin would stop fetching here and wait for a workflow that does not exist, and the guide
-      -- would skip this step. Everything in it was written above (it was empty), a history was copied, not moved.
+      -- would skip this step. A history was copied into it, not moved.
       if not proc.run({ "git", "-C", dir, "remote", "get-url", "origin" }).ok then
-        vim.fn.delete(dir, "rf")
+        take_back(dir, written, existed)
       end
       return false, ("%s %s: %s"):format(cmd[1], cmd[cmd[1] == "git" and 4 or 2], proc.reason(res)), copied
     end
