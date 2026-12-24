@@ -309,6 +309,38 @@ describe("background", function()
 
       assert.equals(1, #fetch_calls)
     end)
+
+    it("keeps the discovered repositories when a later listing fails", function()
+      config.init({ config_dir = tmp_dir, repos = { "owner/alpha" }, watch_users = { "acme" } })
+      discovery_responder = function()
+        return { "acme/one", "acme/two" }, {}
+      end
+      start_captured()
+      deferred[1].fn()
+      assert.same({ "owner/alpha", "acme/one", "acme/two" }, config.get_repos())
+
+      discovery_responder = function()
+        return { "acme/one", "acme/new" }, { acme = "GitHub API rate limit exhausted" }
+      end
+      timers[1].started.cb()
+      vim.wait(200, function()
+        return #fetch_calls == 2
+      end, 5)
+      assert.equals(2, #fetch_calls)
+      local kept = config.get_repos()
+      table.sort(kept)
+      assert.same({ "acme/new", "acme/one", "acme/two", "owner/alpha" }, kept)
+
+      -- A complete listing decides again: a deleted repository goes.
+      discovery_responder = function()
+        return { "acme/one" }, {}
+      end
+      timers[1].started.cb()
+      vim.wait(200, function()
+        return #fetch_calls == 3
+      end, 5)
+      assert.same({ "owner/alpha", "acme/one" }, config.get_repos())
+    end)
   end)
 end)
 
