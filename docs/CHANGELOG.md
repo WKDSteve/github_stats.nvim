@@ -25,6 +25,10 @@ documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
 ### Fixed
+- **Rebuilding the digests no longer freezes the editor**: out-of-date digests were all rebuilt in one go at the start
+  of the background cycle and after a sync (26 repositories: 3 s when the files were not in the system's cache yet), and
+  after a fetch one repository at a time (up to 0.3 s each). Both now give the editor back about every 10 ms
+  (`slice.lua`); the longest a key had to wait is 42 ms.
 - **Retention no longer loses days that arrive from outside** (a sync, a second Neovim): the history is read from disk
   before its files are deleted, a file that arrives meanwhile is kept, and the finished number of a day replaces the
   unfinished one in the archive. Days past the 1000th of the archive are counted.

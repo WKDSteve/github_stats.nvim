@@ -80,11 +80,12 @@ which resolves to the *user's own* `stdpath("config")` directory.
 | `dashboard_render_spec.lua` | the rendered buffer: line budget, index↔line round trip, header box, trend, sparkline, totals, key hints, highlights |
 | `date_presets_spec.lua` | `date_presets`: the builtin resolvers, `M.list()`'s catalogue, custom presets, and every way `resolve()` refuses |
 | `diff_spec.lua` | `diff`: period parsing (`YYYY-MM`/`YYYY`), day filtering, percentage change wording (`+50.0%`, `±0.0%`, `+∞`), `format_comparison` |
-| `digest_spec.lua` | `digest`: building from a fixture history (windows, trend, daily series and its bound, referrers/paths incl. "unknown is not empty"), the write rules (atomic, changed-only, only the asked repositories, `root.json` at the default place), `stale`/`refresh_if_stale`, deferred and never-raising `write_later`, no token in the output, and that probing it loads neither `ui.nvim` nor the dashboard |
+| `digest_spec.lua` | `digest`: building from a fixture history (windows, trend, daily series and its bound, referrers/paths incl. "unknown is not empty"), the write rules (atomic, changed-only, only the asked repositories, `root.json` at the default place), `stale`/`refresh_if_stale`, deferred and never-raising `write_later`, both in short steps (timers run while one history is read, a fetch landing between two reads), no token in the output, and that probing it loads neither `ui.nvim` nor the dashboard |
 | `export_spec.lua` | `export`: parent-directory creation, the CSV/Markdown/summary writers' own output, `format_number`, the pdfport gate and the PDF path |
 | `fetcher_spec.lua` | `fetcher`: per-repo fan-out, the fetch-interval gate and `last_fetch.json`, the success/error summary, and which notifications a background cycle suppresses |
 | `health_spec.lua` | `health`: every branch of the `:checkhealth` report, read back through a stubbed `vim.health` |
 | `retention_spec.lua` | `retention`: compact/prune/`run_all`, plus the 24h `maybe_run_all` rate limit and `format_bytes` |
+| `slice_spec.lua` | `slice`: background jobs in short steps (the time budget, turns for timers in between, one job after another, also after one raised, no effect outside a job) |
 | `statusline_spec.lua` | `statusline`: directory→slug resolution via `git remote` (cached, including the negative "not a repo" answer), the views-this-week TTL cache (hit and cold-after-`invalidate()`), every "renders empty" branch, and the `lualine_component` alias |
 | `storage_spec.lua` | `storage`: the read memo and its invalidation, the on-disk layout, the directory listing, deletion |
 | `ui_state_spec.lua` | `state/ui_state`: setters against real buffers/windows, validity, teardown |

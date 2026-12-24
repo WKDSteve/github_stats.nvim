@@ -6,6 +6,7 @@
 --- Provides atomic writes and safe error handling.
 
 local config = require("github_stats.config")
+local slice = require("github_stats.slice")
 
 local M = {}
 
@@ -114,6 +115,13 @@ end
 ---@type table<string, GHStats.StoredMetricData[]>
 local history_cache = {}
 
+---@internal
+---The reads of `read_metric_history` under way, by metric directory. A read inside a `slice` job stops between two
+---files, and what is on disk may change meanwhile. `M.invalidate` removes the entry, which tells the read that
+---what it has collected is no longer one state of the directory.
+---@type table<string, table>
+local reading = {}
+
 ---Drop memoized history so the next read goes back to disk.
 ---@description
 --- Called with no arguments after a delete or from the dashboard's manual
@@ -124,11 +132,14 @@ local history_cache = {}
 ---@return nil
 function M.invalidate(repo, metric)
   if repo and metric then
-    history_cache[get_metric_dir(repo, metric)] = nil
+    local dir = get_metric_dir(repo, metric)
+    history_cache[dir] = nil
+    reading[dir] = nil
     return
   end
 
   history_cache = {}
+  reading = {}
 end
 
 ---@internal
@@ -164,32 +175,24 @@ function M.write_metric(repo, metric, data)
   return ok, err
 end
 
----Read all metric files for a repository
----@param repo string Repository identifier
----@param metric string Metric type
----@return GHStats.StoredMetricData[], string? # Array of stored data, error message
-function M.read_metric_history(repo, metric)
-  local dir = get_metric_dir(repo, metric)
-
-  local cached = history_cache[dir]
-  if cached then
-    -- Shallow copy: the records themselves are shared (copying them would
-    -- cost as much as the decode this avoids), but the list is not, so a
-    -- caller inserting or removing entries cannot corrupt the next reader's
-    -- view. Treat the records as read-only.
-    return vim.list_slice(cached), nil
-  end
-
+---@internal
+---List, read and sort the files of one metric directory.
+---@param dir string Metric directory
+---@param between_files fun() Called before each file
+---@return GHStats.StoredMetricData[] results
+---@return string? err
+---@return boolean complete # The directory was read without a dropped file (what may be cached)
+local function read_dir(dir, between_files)
   -- Check if directory exists
   local stat = loop.fs_stat(dir)
   if not stat or stat.type ~= "directory" then
-    return {}, nil
+    return {}, nil, false
   end
 
   -- Scan directory
   local scan_ok, files = pcall(fn.readdir, dir)
   if not scan_ok then
-    return {}, str_format("Failed to read directory: %s", files)
+    return {}, str_format("Failed to read directory: %s", files), false
   end
 
   -- Read and parse each file. A file that fails to read/decode is dropped
@@ -204,6 +207,7 @@ function M.read_metric_history(repo, metric)
   local unreadable = {}
   for _, file in ipairs(files) do
     if file:match("%.json$") and not file:match("%.tmp$") then
+      between_files()
       local filepath = fs.joinpath(dir, file)
       local parsed, read_err = json.read(filepath)
       if type(parsed) == "table" then
@@ -237,13 +241,50 @@ function M.read_metric_history(repo, metric)
     -- Not cached: caching a partial view would keep hiding the dropped
     -- files' data even after a fix (a re-fetch overwriting a bad file, a
     -- hand repair) removed the problem.
-    return vim.list_slice(results),
-      str_format("%d of %d file(s) unreadable: %s", #unreadable, #results + #unreadable, table.concat(unreadable, ", "))
+    return results,
+      str_format("%d of %d file(s) unreadable: %s", #unreadable, #results + #unreadable, table.concat(unreadable, ", ")),
+      false
   end
 
-  history_cache[dir] = results
+  return results, nil, true
+end
 
-  return vim.list_slice(results), nil
+---Read all metric files for a repository
+---
+---Inside a `github_stats.slice` job the read gives the editor thread back between two files.
+---@param repo string Repository identifier
+---@param metric string Metric type
+---@return GHStats.StoredMetricData[], string? # Array of stored data, error message
+function M.read_metric_history(repo, metric)
+  local dir = get_metric_dir(repo, metric)
+
+  local cached = history_cache[dir]
+  if cached then
+    -- Shallow copy: the records themselves are shared (copying them would
+    -- cost as much as the decode this avoids), but the list is not, so a
+    -- caller inserting or removing entries cannot corrupt the next reader's
+    -- view. Treat the records as read-only.
+    return vim.list_slice(cached), nil
+  end
+
+  local token = {}
+  reading[dir] = token
+  local results, err, complete = read_dir(dir, slice.checkpoint)
+  if reading[dir] ~= token then
+    -- Another caller read the directory while this read had stopped, and nothing changed since.
+    if history_cache[dir] then
+      return vim.list_slice(history_cache[dir]), nil
+    end
+    -- Or it changed: what was collected may lack a new file or name a deleted one. Once more, in one go; the
+    -- files are in the system's cache by now.
+    results, err, complete = read_dir(dir, function() end)
+  end
+  reading[dir] = nil
+  if complete then
+    history_cache[dir] = results
+  end
+
+  return vim.list_slice(results), err
 end
 
 ---List raw metric files for a repository without parsing their JSON content

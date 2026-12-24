@@ -12,7 +12,7 @@
 --- module load and the dashboard needs `ui.nvim`; a reader that probes for the
 --- plugin by requiring the top-level module would report "not installed" for
 --- someone who has the plugin but not its UI dependency. This module needs
---- only `config`, `storage`, `analytics` and `lib.nvim`, so it can be probed
+--- only `config`, `storage`, `analytics`, `slice` and `lib.nvim`, so it can be probed
 --- on its own, and `digest_dir()` answers before `setup()` has run.
 ---
 --- Two locations, on purpose. The raw history lives in the (synced) Neovim
@@ -24,6 +24,7 @@
 
 local config = require("github_stats.config")
 local storage = require("github_stats.storage")
+local slice = require("github_stats.slice")
 local analytics = require("github_stats.analytics")
 local fs_json = require("lib.nvim.fs.json")
 
@@ -50,7 +51,7 @@ local MAX_TITLE_CHARS = 300
 ---@type GHStats.Digest.WriteResult?
 M.last_result = nil
 
----Error raised by the last deferred write (`M.write_later`), if it raised.
+---Error raised by the last deferred write (`M.write_later`, `M.refresh_if_stale`), if it raised.
 ---@type string?
 M.last_error = nil
 
@@ -448,6 +449,10 @@ function M.build(repo)
     return nil, "repository required"
   end
 
+  -- Before the history is read, not after: inside a `slice` job a fetch can land between two reads. The digest
+  -- then names the older fetch and counts as stale; the other way round it would claim data it does not hold.
+  local fetched = newest_fetch(repo)
+
   local views, views_err = clean_daily(repo, "views")
   if not views then
     return nil, views_err
@@ -459,7 +464,7 @@ function M.build(repo)
 
   local referrers = referrer_list(repo)
   local paths = path_list(repo)
-  local fetched = newest_fetch(repo)
+  slice.checkpoint()
 
   if not fetched and next(views) == nil and next(clones) == nil and not referrers and not paths then
     return nil, "no history"
@@ -580,7 +585,7 @@ end
 ---history is skipped, not an error. One repository failing never stops the
 ---others.
 ---@param repos string[]
----@param opts? { skip_root?: boolean }  `skip_root`: leave `root.json` and `last_result` to the caller (`write_later` writes slice by slice)
+---@param opts? { skip_root?: boolean }  `skip_root`: leave `root.json` and `last_result` to the caller
 ---@return GHStats.Digest.WriteResult
 function M.write(repos, opts)
   ---@type GHStats.Digest.WriteResult
@@ -595,6 +600,7 @@ function M.write(repos, opts)
         result.errors[repo] = build_err or "unknown error"
       end
     else
+      slice.checkpoint()
       local outcome, err = write_if_changed(M.digest_file(repo), payload, true)
       if outcome == "error" then
         result.errors[repo] = err or "unknown error"
@@ -641,6 +647,7 @@ function M.stale()
   local stale, out_of_date = false, nil
   local dir = M.digest_dir() .. "/digest/"
   for _, repo in ipairs(config.get_repos()) do
+    slice.checkpoint()
     local fetched = newest_fetch(repo)
     if fetched and digest_fetched(repo, dir .. M.file_stem(repo) .. ".json") ~= fetched then
       stale, out_of_date = true, repo
@@ -651,54 +658,19 @@ function M.stale()
   return stale, out_of_date
 end
 
----Rebuild everything if the digests are out of date; otherwise only make sure
----`root.json` is in place. Meant for the start of the background cycle.
----@return GHStats.Digest.WriteResult?
-function M.refresh_if_stale()
-  if M.stale() then
-    return M.write_all()
-  end
-  M.write_root()
-  return nil
-end
-
----Write the digests of `repos` on later turns of the event loop, and never raise.
----@description
---- What the fetch paths call. A digest failure must not fail or slow a fetch,
---- so this is deferred out of the fetch's own callback and wrapped in `pcall`;
---- what went wrong is kept in `M.last_result` / `M.last_error` for
---- `:GithubStats debug`, not notified. Building a digest reads a repository's
---- whole history, so the work is cut into slices: one repository per loop turn
---- (the 836 ms the editor thread used to lose in one go, measured by the
---- telemetry of 2026-11-01), then `root.json`.
+---@internal
+---Write the digests of `repos` inside a `slice` job, then `root.json`. What one repository raised is kept in
+---`M.last_error` and does not stop the others.
 ---@param repos string[]
 ---@return nil
-function M.write_later(repos)
-  if #repos == 0 then
-    return
-  end
+local function write_in_steps(repos)
   ---@type GHStats.Digest.WriteResult
   local result = { written = {}, unchanged = {}, skipped = {}, errors = {} }
   local failure ---@type string?
-  local index = 0
 
-  local function step()
-    index = index + 1
-    if index > #repos then
-      local ok, err = pcall(function()
-        local _, root_err = M.write_root(repos)
-        if root_err then
-          result.errors["root.json"] = root_err
-        end
-      end)
-      if not ok then
-        failure = failure or tostring(err)
-      end
-      M.last_result = result
-      M.last_error = failure
-      return
-    end
-    local ok, part = pcall(M.write, { repos[index] }, { skip_root = true })
+  for _, repo in ipairs(repos) do
+    slice.pause()
+    local ok, part = pcall(M.write, { repo }, { skip_root = true })
     if ok and type(part) == "table" then
       for _, key in ipairs({ "written", "unchanged", "skipped" }) do
         vim.list_extend(result[key], part[key])
@@ -707,10 +679,70 @@ function M.write_later(repos)
     elseif not ok then
       failure = failure or tostring(part)
     end
-    vim.schedule(step)
   end
 
-  vim.schedule(step)
+  slice.pause()
+  local ok, err = pcall(function()
+    local _, root_err = M.write_root(repos)
+    if root_err then
+      result.errors["root.json"] = root_err
+    end
+  end)
+  if not ok then
+    failure = failure or tostring(err)
+  end
+  M.last_result = result
+  M.last_error = failure
+end
+
+---@internal
+---@param err any
+---@return nil
+local function record_error(err)
+  M.last_error = tostring(err)
+end
+
+---Whether a refresh is waiting that has not looked at the disk yet.
+local refresh_waiting = false
+
+---Rebuild everything if the digests are out of date; otherwise only make sure `root.json` is in place. For the
+---start of the background cycle and the end of a sync: returns at once, does its work in short steps
+---(`github_stats.slice`) and never raises. The outcome is in `M.last_result` / `M.last_error`.
+---@return nil
+function M.refresh_if_stale()
+  -- One that has not started yet will see whatever this call is about.
+  if refresh_waiting then
+    return
+  end
+  refresh_waiting = true
+  slice.run(function()
+    refresh_waiting = false
+    if M.stale() then
+      write_in_steps(config.get_repos())
+    else
+      M.write_root()
+    end
+  end, record_error)
+end
+
+---Write the digests of `repos` on later turns of the event loop, and never raise.
+---@description
+--- What the fetch paths call. A digest failure must not fail or slow a fetch,
+--- so this runs outside the fetch's own callback and what went wrong is kept
+--- in `M.last_result` / `M.last_error` for `:GithubStats debug`, not
+--- notified. Building a digest reads a repository's whole history, hundreds
+--- of files that are slow to open the first time, so the work gives the
+--- editor back every few files (`github_stats.slice`), not only between two
+--- repositories.
+---@param repos string[]
+---@return nil
+function M.write_later(repos)
+  if #repos == 0 then
+    return
+  end
+  slice.run(function()
+    write_in_steps(repos)
+  end, record_error)
 end
 
 return M

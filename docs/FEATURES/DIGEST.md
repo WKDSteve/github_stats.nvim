@@ -1,6 +1,6 @@
 # Digest (traffic for other programs)
 
-- **Module:** `digest.lua` (`build`, `write`, `write_all`, `write_root`, `stale`, `refresh_if_stale`, `digest_dir`, `default_dir`, `root_path`, `digest_file`)
+- **Module:** `digest.lua` (`write_later`, `build`, `write`, `write_all`, `write_root`, `stale`, `refresh_if_stale`, `digest_dir`, `default_dir`, `root_path`, `digest_file`)
 - **Usercmds:** `:GithubStats digest`
 - **Config:** `opts.digest_dir` (default `stdpath("data")/github_stats.nvim`), `opts.digest_daily_days` (default `400`)
 - **Health:** `:checkhealth github_stats` → *GitHub Stats Digest*
@@ -150,9 +150,9 @@ built by copying named fields, so nothing else from the plugin's configuration
 
 | Trigger | What happens |
 |---|---|
-| After a fetch (`:GithubStats fetch`, the background cycle, the dashboard's refresh keys) | The digests of the repositories that got data are rebuilt on later event-loop turns, one repository per turn and `root.json` last, so no single turn holds the editor for the whole set. A failure never fails or slows the fetch. |
-| Every background cycle, first | If any tracked repository's digest is missing or was built from older history than is now on disk (the other machine fetched and the history synced), everything is rebuilt. While nothing changed, the check is one `stat` per history folder and per digest file: a folder is listed and a digest decoded only after it changed, and what the check learnt is kept in `stale-memo.json` for the next session (deleting it only costs one full check). |
-| `:GithubStats digest` | Rebuild all now. The answer to "the local digest lags after a sync". |
+| After a fetch (`:GithubStats fetch`, the background cycle, the dashboard's refresh keys) | The digests of the repositories that got data are rebuilt in the background, repository by repository and `root.json` last. The work gives the editor back about every 10 ms, also between two files of one repository's history. A failure never fails or slows the fetch. |
+| Every background cycle, first | If any tracked repository's digest is missing or was built from older history than is now on disk (the other machine fetched and the history synced), everything is rebuilt, in the same short steps. While nothing changed, the check is one `stat` per history folder and per digest file: a folder is listed and a digest decoded only after it changed, and what the check learnt is kept in `stale-memo.json` for the next session (deleting it only costs one full check). |
+| `:GithubStats digest` | Rebuild all now, and wait for the result. The answer to "the local digest lags after a sync". |
 
 Rules for every write: **atomic** (a temp file in the same folder, then a rename —
 a reader never sees half a file; a stray `*.tmp` is not a digest), **only when

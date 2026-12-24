@@ -82,11 +82,19 @@ describe("digest", function()
     return assert(json.read(digest.digest_file(repo or REPO)))
   end
 
+  local function wait_for_result()
+    vim.wait(5000, function()
+      return digest.last_result ~= nil
+    end, 5)
+    assert.is_truthy(digest.last_result)
+  end
+
   local function fresh_modules()
     for _, name in ipairs({
       "github_stats.config",
       "github_stats.storage",
       "github_stats.analytics",
+      "github_stats.slice",
       "github_stats.digest",
     }) do
       package.loaded[name] = nil
@@ -712,11 +720,157 @@ describe("digest", function()
     it("refresh_if_stale rebuilds when stale and stays quiet otherwise", function()
       seed(REPO)
 
-      local first = digest.refresh_if_stale()
-      local second = digest.refresh_if_stale()
+      digest.refresh_if_stale()
+      assert.is_nil(digest.last_result, "nothing is done inside the caller")
+      wait_for_result()
+      assert.same({ REPO }, digest.last_result.written)
+      assert.is_nil(digest.last_error)
+      assert.equals(1, vim.fn.filereadable(digest.root_path()))
 
-      assert.same({ REPO }, first.written)
-      assert.is_nil(second)
+      digest.last_result = nil
+      vim.fn.delete(digest.root_path())
+      digest.refresh_if_stale()
+      vim.wait(2000, function()
+        return vim.fn.filereadable(digest.root_path()) == 1
+      end, 5)
+      assert.is_nil(digest.last_result, "digests that are up to date are not built again")
+      assert.equals(1, vim.fn.filereadable(digest.root_path()))
+    end)
+
+    it("refresh_if_stale keeps an error to itself and does not block the next one", function()
+      seed(REPO)
+      local real = digest.stale
+      digest.stale = function()
+        error("boom")
+      end
+      digest.refresh_if_stale()
+      vim.wait(2000, function()
+        return digest.last_error ~= nil
+      end, 5)
+      assert.is_truthy(digest.last_error:find("boom", 1, true))
+
+      digest.stale = real
+      digest.refresh_if_stale()
+      wait_for_result()
+      assert.same({ REPO }, digest.last_result.written)
+    end)
+
+    it("several calls before the first step make one refresh", function()
+      seed(REPO)
+      local real, checks = digest.stale, 0
+      digest.stale = function()
+        checks = checks + 1
+        return real()
+      end
+      digest.refresh_if_stale()
+      digest.refresh_if_stale()
+      wait_for_result()
+      vim.wait(50)
+      assert.equals(1, checks)
+    end)
+  end)
+
+  describe("in short steps", function()
+    ---Make every read of a history file slow, as the first read of a file is on Windows.
+    ---@param ms integer
+    ---@param on_read? fun(count: integer)
+    ---@return fun() restore
+    local function slow_reads(ms, on_read)
+      local real, count = json.read, 0
+      json.read = function(path, ...)
+        if type(path) == "string" and path:find("/data/", 1, true) then
+          count = count + 1
+          vim.uv.sleep(ms)
+          if on_read then
+            on_read(count)
+          end
+        end
+        return real(path, ...)
+      end
+      return function()
+        json.read = real
+      end
+    end
+
+    ---@param metric "clones"|"views"
+    ---@param files integer
+    local function seed_many(metric, files)
+      for i = 1, files do
+        write_daily_fetch(REPO, metric, ("%sT%02d-00-00"):format(date_str(1), i), i)
+      end
+    end
+
+    for _, entry in ipairs({ "refresh_if_stale", "write_later" }) do
+      it(entry .. " lets timers run while it reads one repository's history", function()
+        seed_many("views", 20)
+        seed_many("clones", 20)
+        local restore = slow_reads(10)
+        -- 40 reads of 10 ms are 400 ms of work; a timer that has to wait for all of it runs at most a few times.
+        local ticks_before_result = 0
+        local timer = assert(vim.uv.new_timer())
+        timer:start(1, 1, function()
+          if digest.last_result == nil then
+            ticks_before_result = ticks_before_result + 1
+          end
+        end)
+
+        digest[entry]({ REPO })
+        wait_for_result()
+        timer:stop()
+        timer:close()
+        restore()
+
+        assert.same({ REPO }, digest.last_result.written)
+        assert.is_true(ticks_before_result >= 10, "ticks: " .. ticks_before_result)
+      end)
+    end
+
+    it("holds the same data as a digest written in one go", function()
+      seed_many("views", 5)
+      seed_many("clones", 5)
+      digest.write_all()
+      local in_one_go = published()
+      vim.fn.delete(digest.digest_file(REPO))
+      storage.invalidate()
+      digest.last_result = nil
+
+      local restore = slow_reads(10)
+      digest.refresh_if_stale()
+      wait_for_result()
+      restore()
+
+      local in_steps = published()
+      in_one_go.generated, in_steps.generated = nil, nil
+      assert.same(in_one_go, in_steps)
+    end)
+
+    it("a fetch that lands between two reads is neither lost nor claimed by mistake", function()
+      seed_many("views", 6)
+      seed_many("clones", 6)
+      local landed = date_str(0) .. "T23-59-58"
+      local restore
+      restore = slow_reads(10, function(count)
+        -- while the clones are read: the views of this digest are already in
+        if count == 9 then
+          vim.schedule(function()
+            write_daily_fetch(REPO, "views", landed, 99)
+          end)
+        end
+      end)
+      digest.refresh_if_stale()
+      wait_for_result()
+      restore()
+
+      local first = published()
+      assert.is_true(first.daily.views[1][2] == 99 or (digest.stale()), "stale, unless it holds the new fetch")
+
+      digest.last_result = nil
+      digest.refresh_if_stale()
+      vim.wait(2000, function()
+        return published().daily.views[1][2] == 99
+      end, 5)
+      assert.equals(99, published().daily.views[1][2])
+      assert.is_false((digest.stale()))
     end)
   end)
 

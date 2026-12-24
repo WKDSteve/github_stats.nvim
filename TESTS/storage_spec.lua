@@ -28,7 +28,7 @@ describe("storage read memo", function()
   end
 
   before_each(function()
-    for _, name in ipairs({ "github_stats.config", "github_stats.storage", "github_stats.analytics" }) do
+    for _, name in ipairs({ "github_stats.config", "github_stats.slice", "github_stats.storage", "github_stats.analytics" }) do
       package.loaded[name] = nil
     end
 
@@ -102,6 +102,85 @@ describe("storage read memo", function()
     assert.equals(0, #storage.read_metric_history("user/a", "clones"))
   end)
 
+  ---Start a read that stops after every file, run `meanwhile` during its first stop, and wait for it.
+  ---@param meanwhile fun()
+  ---@return table[] history, string? err
+  local function read_with_a_stop(meanwhile)
+    local slice = require("github_stats.slice")
+    slice.BUDGET_MS = 0
+    local real, stops = slice.pause, 0
+    slice.pause = function()
+      stops = stops + 1
+      if stops == 3 then -- 1: before the job, 2: before the first file, 3: before the second
+        vim.schedule(meanwhile)
+      end
+      real()
+    end
+    local history, err
+    slice.run(function()
+      history, err = storage.read_metric_history("user/a", "clones")
+    end, function(raised)
+      error(raised)
+    end)
+    vim.wait(3000, function()
+      return history ~= nil
+    end, 1)
+    slice.pause = real
+    assert.is_true(stops >= 3, "the read stopped between two files")
+    return history, err
+  end
+
+  ---@param stamp string file stem
+  local function put(stamp)
+    local dir = storage.get_metric_dir("user/a", "clones")
+    vim.fn.mkdir(dir, "p")
+    require("lib.nvim.fs.json").write(dir .. "/" .. stamp .. ".json", {
+      timestamp = stamp,
+      data = record(stamp:sub(1, 10)),
+    })
+  end
+
+  it("a read that stops between files misses no file that arrives meanwhile", function()
+    for day = 1, 4 do
+      put(("2026-01-%02dT12-00-00"):format(day))
+    end
+
+    local history = read_with_a_stop(function()
+      put("2026-01-05T12-00-00")
+      storage.invalidate("user/a", "clones")
+    end)
+
+    assert.equals(5, #history)
+    assert.equals(5, #storage.read_metric_history("user/a", "clones"), "and does not keep the older state")
+  end)
+
+  it("a read that stops between files does not trip over one deleted meanwhile", function()
+    for day = 1, 4 do
+      put(("2026-01-%02dT12-00-00"):format(day))
+    end
+
+    local history, err = read_with_a_stop(function()
+      storage.delete_metric_file(storage.get_metric_dir("user/a", "clones") .. "/2026-01-04T12-00-00.json")
+    end)
+
+    assert.is_nil(err)
+    assert.equals(3, #history)
+  end)
+
+  it("a read that stops between files leaves another caller's read in place", function()
+    for day = 1, 4 do
+      put(("2026-01-%02dT12-00-00"):format(day))
+    end
+
+    local other
+    local history = read_with_a_stop(function()
+      other = storage.read_metric_history("user/a", "clones")
+    end)
+
+    assert.equals(4, #other)
+    assert.equals(4, #history)
+  end)
+
   it("hands out a list a caller cannot corrupt for the next reader", function()
     storage.write_metric("user/a", "clones", record("2026-01-01"))
 
@@ -138,7 +217,7 @@ describe("storage layout and listing", function()
   end
 
   before_each(function()
-    for _, name in ipairs({ "github_stats.config", "github_stats.storage", "github_stats.analytics" }) do
+    for _, name in ipairs({ "github_stats.config", "github_stats.slice", "github_stats.storage", "github_stats.analytics" }) do
       package.loaded[name] = nil
     end
 
