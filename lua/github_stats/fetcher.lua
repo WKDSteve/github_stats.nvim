@@ -58,10 +58,11 @@ end
 
 ---@internal
 ---Load last fetch timestamp. Delegates the read+decode to lib.nvim.fs.json.
----@return number? # Unix timestamp of last fetch, or nil
+---@return number? # Unix timestamp of last fetch, or nil (also for a file without a number in it)
 local function load_last_fetch()
   local data = require("lib.nvim.fs.json").read(get_last_fetch_file())
-  return data and data.timestamp
+  local timestamp = type(data) == "table" and data.timestamp
+  return type(timestamp) == "number" and timestamp or nil
 end
 
 ---@internal

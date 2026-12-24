@@ -704,6 +704,22 @@ describe("fetcher", function()
         assert.equals(0, notice_count("Fetch interval not elapsed"))
       end)
     end)
+
+    it("fetches when last_fetch.json holds no number, instead of raising in every cycle", function()
+      seed_data()
+      for _, content in ipairs({ '{"timestamp":null}', '{"timestamp":"yesterday"}', "17" }) do
+        api_calls = {}
+        vim.fn.writefile({ content }, tmp_dir .. "/last_fetch.json")
+        local summary
+        fetcher.fetch_all(false, function(s)
+          summary = s
+        end)
+        wait_for(function()
+          return summary ~= nil
+        end)
+        assert.equals(8, #api_calls, content)
+      end
+    end)
   end)
 
   describe("convenience entry points", function()
