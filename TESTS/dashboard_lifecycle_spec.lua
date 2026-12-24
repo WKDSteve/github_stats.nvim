@@ -213,6 +213,18 @@ describe("dashboard lifecycle", function()
         assert.same({ "unsaved notes" }, lines)
       end
     end)
+
+    it("opens in a terminal of ten lines instead of raising", function()
+      setup_plugin()
+      local lines = vim.o.lines
+      vim.o.lines = 10
+      local ok, err = pcall(dashboard.open, false)
+      local _, win = ui_state.get_buf_win()
+      vim.o.lines = lines
+
+      assert.is_true(ok, tostring(err))
+      assert.is_not_nil(win)
+    end)
   end)
 
   -- PERF-92: geometry was only ever computed at open time, so a terminal/
