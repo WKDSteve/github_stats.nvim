@@ -48,33 +48,40 @@ describe("dashboard integration", function()
         return config_stub.repos
       end
 
-      -- Open dashboard
-      dashboard.open(false)
+      local dashboard_state = require("github_stats.dashboard.state")
+      -- "m": through the dashboard's own mappings, "x": now, not after the case.
+      local function press(key)
+        vim.api.nvim_feedkeys(key, "mx", false)
+      end
+      local function selected()
+        local state = dashboard_state.get_state()
+        return state and state.selected_index
+      end
 
-      -- Give UI time to render
-      vim.wait(100)
-
-      -- Verify dashboard is open
-      -- In real integration test, would check window/buffer validity
-
-      -- Simulate navigation
-      -- Press 'j' to move down
-      vim.api.nvim_feedkeys("j", "n", false)
-      vim.wait(50)
-
-      -- Press 'k' to move up
-      vim.api.nvim_feedkeys("k", "n", false)
-      vim.wait(50)
-
-      -- Close dashboard
-      dashboard.close()
-
-      -- Verify dashboard is closed
-      -- Check that window/buffer are cleaned up
-
-      -- Restore
+      local seen = {}
+      local ok, err = pcall(function()
+        dashboard.open(false)
+        local state = assert(dashboard_state.get_state())
+        seen.buf, seen.win = state.buffer, state.window
+        seen.shown = vim.api.nvim_win_is_valid(seen.win) and vim.api.nvim_win_get_buf(seen.win) == seen.buf
+        seen.first = selected()
+        press("j")
+        seen.down = selected()
+        press("k")
+        seen.up = selected()
+        press("q")
+      end)
       config.get = original_get
       config.get_repos = original_get_repos
+
+      ---@diagnostic disable: undefined-field
+      assert.is_true(ok, tostring(err))
+      assert.is_true(seen.shown)
+      assert.same({ 1, 2, 1 }, { seen.first, seen.down, seen.up })
+      assert.is_false(vim.api.nvim_win_is_valid(seen.win))
+      assert.is_false(vim.api.nvim_buf_is_valid(seen.buf))
+      assert.is_nil(dashboard_state.get_state())
+      ---@diagnostic enable: undefined-field
     end)
   end)
 

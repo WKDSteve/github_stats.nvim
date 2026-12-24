@@ -18,10 +18,7 @@ return {
   -- "c" = child started from a -c command (v:vim_did_enter is 0, <cword> works),
   -- "l" = `nvim -l`.
   host = "c",
-  -- The old runner let a case without an assertion pass. Two cases are exactly that:
-  -- dashboard_spec.lua:15 ("initializes with default values") and
-  -- integration/dashboard_flow_spec.lua:22 ("opens, navigates, and closes successfully").
-  -- The specs stay unchanged, so these are reported (warn) instead of failing.
+  -- The old runner let a case without an assertion pass; such a case is reported (warn) instead of failing.
   assertions = "warn",
   -- Guards (safety nets, see testing.nvim's docs/GUARDS.md). The suite is clean for all of them
   -- except `state`, hence error everywhere else.

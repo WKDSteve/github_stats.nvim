@@ -12,8 +12,7 @@ describe("dashboard", function()
   end)
 
   describe("state initialization", function()
-    it("initializes with default values", function()
-      -- Mock config
+    it("opens on the first repository with the configured sorting and time range", function()
       local config_stub = {
         repos = { "user/repo1", "user/repo2" },
         dashboard = {
@@ -39,16 +38,22 @@ describe("dashboard", function()
 
       -- Test state initialization via open
       -- Note: This will create actual windows, so we need to clean up
-      dashboard.open(false)
-
-      -- Verify dashboard is open
-      -- In real test, would check state values
-
+      local dashboard_state = require("github_stats.dashboard.state")
+      local ok, err = pcall(dashboard.open, false)
+      local state = vim.deepcopy(dashboard_state.get_state() or {})
       dashboard.close()
-
-      -- Restore
       config.get = original_get
       config.get_repos = original_get_repos
+
+      ---@diagnostic disable: undefined-field
+      assert.is_true(ok, tostring(err))
+      assert.is_true(state.is_open)
+      assert.same({ "user/repo1", "user/repo2" }, state.repos)
+      assert.equals(1, state.selected_index)
+      assert.equals("clones", state.sort_by)
+      assert.equals("30d", state.time_range)
+      assert.is_nil(dashboard_state.get_state())
+      ---@diagnostic enable: undefined-field
     end)
   end)
 
