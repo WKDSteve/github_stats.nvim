@@ -319,6 +319,21 @@ describe("export writers", function()
 
       assert.same({ "repository,metric,date,count,uniques", "test/repo,clones,2025-01-01,5,3" }, vim.fn.readfile(target))
     end)
+
+    it("gives the period of both metrics in the combined summary", function()
+      local function covering(from, to)
+        return { period_start = from, period_end = to, total_count = 1, total_uniques = 1, daily_breakdown = {} }
+      end
+      local target = tmp_dir .. "/all.md"
+      assert.is_true((export.export_combined_summary_markdown({
+        ["me/a"] = covering("N/A", "N/A"),
+        ["me/b"] = covering("2026-03-02", "2026-03-04"),
+      }, { ["me/a"] = covering("2026-03-01", "2026-03-05"), ["me/b"] = covering("2026-03-01", "2026-03-03") }, target)))
+
+      local text = table.concat(vim.fn.readfile(target), "\n")
+      assert.truthy(text:find("| me/a | 2026-03-01 to 2026-03-05 |", 1, true))
+      assert.truthy(text:find("| me/b | 2026-03-01 to 2026-03-04 |", 1, true))
+    end)
   end)
 
   describe("export_combined_csv", function()

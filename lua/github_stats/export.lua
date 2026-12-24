@@ -589,8 +589,16 @@ local function build_combined_summary_markdown_lines(clones_results, views_resul
   for _, repo in ipairs(repos) do
     local c = clones_results[repo]
     local v = views_results[repo]
-    local period_start = (c and c.period_start) or (v and v.period_start) or "N/A"
-    local period_end = (c and c.period_end) or (v and v.period_end) or "N/A"
+    local first, last ---@type string?, string?
+    for _, stats in pairs({ c = c, v = v }) do
+      if stats.period_start ~= "N/A" and (not first or stats.period_start < first) then
+        first = stats.period_start
+      end
+      if stats.period_end ~= "N/A" and (not last or stats.period_end > last) then
+        last = stats.period_end
+      end
+    end
+    local period_start, period_end = first or "N/A", last or "N/A"
 
     tbl_insert(
       lines,
