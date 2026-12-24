@@ -7,6 +7,7 @@
 
 local config = require("github_stats.config")
 local github = require("lib.nvim.net.github")
+local curl = require("lib.nvim.net.curl")
 local null = require("lib.lua.null")
 
 local M = {}
@@ -46,28 +47,43 @@ end
 ---newer (health.lua checks it); a redirect is an error since 7ab808d.
 ---@param path string API path (`/repos/...`), resolved against the GitHub API base
 ---@param token string|nil GitHub token; the request is unauthenticated when nil
----@param callback fun(data: table|nil, err: string|nil, status: integer|nil)
+---@param callback fun(data: table|nil, err: string|nil, answer: GHStats.ApiAnswer)
 local function fetch_json(path, token, callback)
   local cfg = config.get() or {}
+  ---@type GHStats.ApiAnswer
+  local answer = {}
 
   github.request(path, {
     token = token,
     timeout_ms = cfg.api_timeout_ms or 15000,
     max_bytes = cfg.api_max_response_bytes or (5 * 1024 * 1024),
+    -- The client hands an error on as text only: the status is read off the response on its way there.
+    transport = function(url, curl_opts, done)
+      curl.fetch_raw(url, curl_opts, function(ok, response)
+        if ok and type(response) == "table" then
+          local headers = response.headers or {}
+          answer.status = response.status
+          answer.rate_limited = response.status == 429
+            or response.status == 403 and (tonumber(headers["x-ratelimit-remaining"]) == 0 or headers["retry-after"] ~= nil)
+        end
+        done(ok, response)
+      end)
+    end,
   }, function(result, err)
     -- github.request already runs this on the main loop.
     if not result then
-      callback(nil, err)
+      callback(nil, err, answer)
       return
     end
-    callback(result.data, nil, result.status)
+    callback(result.data, nil, answer)
   end)
 end
 
 ---Fetch metric data asynchronously
 ---@param repo string Repository identifier
 ---@param metric string Metric type
----@param callback fun(data: table|nil, error: string|nil) Completion callback
+---@param callback fun(data: table|nil, error: string|nil, answer: GHStats.ApiAnswer|nil) Completion callback; `answer`
+---  is what the server said, nil when nothing was asked (no token, invalid arguments)
 function M.fetch_metric_async(repo, metric, callback)
   -- Validate inputs
   if type(repo) ~= "string" or repo == "" then
@@ -102,14 +118,14 @@ function M.fetch_metric_async(repo, metric, callback)
     return
   end
 
-  fetch_json(path, token, function(data, err, status)
+  fetch_json(path, token, function(data, err, answer)
     -- An empty body, a JSON null or a bare value (a proxy, an answer still being computed) is no data: handed on,
     -- it was neither stored nor reported, or stored as a snapshot that hides the last good one.
-    if not err and (type(data) ~= "table" or null.is_null(data) or status == 202) then
-      callback(nil, string.format("GitHub API error: HTTP %s: no data in the response", tostring(status)))
+    if not err and (type(data) ~= "table" or null.is_null(data) or answer.status == 202) then
+      callback(nil, string.format("GitHub API error: HTTP %s: no data in the response", tostring(answer.status)), answer)
       return
     end
-    callback(data, err)
+    callback(data, err, answer)
   end)
 end
 

@@ -179,6 +179,19 @@ local function save_outcome(outcome, started, claimed, full)
   end
 end
 
+---The statuses that say something about the one repository asked for: renamed, no push access, gone, blocked.
+---Everything else may hit every repository alike and pass: no response, a rate limit, 5xx, an answer without data. So may
+---401: a token that expired or was mistyped is replaced, and then everything is to be fetched at once.
+---@type table<integer, boolean>
+local ABOUT_THE_REPOSITORY = { [301] = true, [307] = true, [308] = true, [403] = true, [404] = true, [410] = true, [451] = true }
+
+---@internal
+---@param answer GHStats.ApiAnswer|nil
+---@return boolean
+local function about_the_repository(answer)
+  return answer ~= nil and ABOUT_THE_REPOSITORY[answer.status or 0] == true and not answer.rate_limited
+end
+
 ---@internal
 ---Check if fetch interval has elapsed
 ---@return boolean # True if enough time has passed
@@ -384,14 +397,19 @@ function M.fetch_all(force, callback, opts)
   -- indicator that appears on a timer the user didn't trigger is noise.
   local progress = (not background) and new_progress(#repos) or nil
 
-  ---@param results ({ success: string[], errors: table<string, string> }|nil)[] per repository, in list order
+  ---@param results ({ success: string[], errors: table<string, string>, refused: boolean|nil }|nil)[] per repository, in list order
   ---@param start_errors any[] per repository: what its fetch threw while starting
   local function finish(results, start_errors)
     ---@type table<string, boolean>
     local outcome = {}
+    -- Whether every error is GitHub's clear answer about its repository; one doubtful error makes it an outage.
+    local all_refused = true
     for i, repo in ipairs(repos) do
       local result = results[i]
       outcome[repo] = result ~= nil and next(result.errors) == nil and start_errors[i] == nil
+      if not outcome[repo] and not (result and result.refused) then
+        all_refused = false
+      end
       if result then
         vim.list_extend(all_success, result.success)
         all_errors = vim.tbl_extend("force", all_errors, result.errors)
@@ -402,10 +420,11 @@ function M.fetch_all(force, callback, opts)
     end
 
     -- Save which repositories failed, and the fetch timestamp (not for a partial fetch: the interval of everything
-    -- else is still running). Neither when a full fetch got nothing at all (no network yet, right after the start of
-    -- the machine): the next cycle tries everything again instead of waiting out a whole interval without data, and
-    -- GitHub only keeps 14 days.
-    if partial or #all_success > 0 or next(all_errors) == nil then
+    -- else is still running). Neither when a full fetch got nothing at all and the reason may be an outage (no network
+    -- yet, right after the start of the machine): the next cycle tries everything again instead of waiting out a whole
+    -- interval without data, and GitHub only keeps 14 days. When GitHub refused each repository by itself (404, 403),
+    -- asking again at every start gets the same answer: each has failed on its own then, and waits as such.
+    if partial or #all_success > 0 or all_refused then
       save_outcome(outcome, started, claimed, not partial)
     end
 
@@ -507,8 +526,8 @@ function M.fetch_all(force, callback, opts)
   -- (vim.system raises when a spawn fails) counts as that repository's error
   -- instead of stranding the rest of the list and the callback.
   local function fetch_one(repo, _, done)
-    M.fetch_repo(repo, function(success, errors)
-      done({ success = success, errors = errors })
+    M.fetch_repo(repo, function(success, errors, refused)
+      done({ success = success, errors = errors, refused = refused })
     end)
   end
 
@@ -541,7 +560,8 @@ end
 ---per-repo loop above and the dashboard's single-repo force-refresh
 ---(github_stats.dashboard.actions).
 ---@param repo string Repository identifier
----@param callback fun(success: string[], errors: table<string, string>)
+---@param callback fun(success: string[], errors: table<string, string>, refused: boolean|nil) `refused`: there are
+---  errors, and each is a clear answer about this repository (404, 403 without a rate limit), not a sign of an outage
 function M.fetch_repo(repo, callback)
   -- Remote mode: pull instead (see fetch_all).
   if require("github_stats.remote").active() then
@@ -554,6 +574,7 @@ function M.fetch_repo(repo, callback)
   local completed = 0
   local success = {}
   local errors = {}
+  local refused = true
 
   local function check_complete()
     completed = completed + 1
@@ -562,20 +583,22 @@ function M.fetch_repo(repo, callback)
       if next(errors) == nil and load_state().failed[repo] then
         save_outcome({ [repo] = true }, 0, {}, false)
       end
-      callback(success, errors)
+      callback(success, errors, next(errors) ~= nil and refused)
     end
   end
 
   for _, metric in ipairs(metrics) do
-    api.fetch_metric_async(repo, metric, function(data, err)
+    api.fetch_metric_async(repo, metric, function(data, err, answer)
       if err or not data then
         errors[repo .. "/" .. metric] = err
+        refused = refused and about_the_repository(answer)
       else
         local save_ok, save_err = storage.write_metric(repo, metric, data)
         if save_ok then
           table.insert(success, repo .. "/" .. metric)
         else
           errors[repo .. "/" .. metric] = save_err or "Unknown storage error"
+          refused = false
         end
       end
       check_complete()

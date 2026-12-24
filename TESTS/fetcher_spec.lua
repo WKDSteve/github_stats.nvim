@@ -736,6 +736,85 @@ describe("fetcher", function()
       assert.equals(8, #api_calls)
     end)
 
+    describe("a full fetch in which every repository fails", function()
+      local NOT_FOUND = { "GitHub API error: HTTP 404: Not Found", { status = 404 } }
+
+      ---Run one background cycle; `answers` maps a repository to its error text and what the server said.
+      ---@param answers table<string, table>
+      ---@return integer requests
+      local function cycle(answers)
+        api_calls = {}
+        api_responder = function(repo, metric)
+          local answer = answers[repo .. "/" .. metric] or answers[repo]
+          return nil, answer[1], answer[2]
+        end
+        local done = false
+        fetcher.fetch_all(false, function()
+          done = true
+        end, { background = true })
+        wait_for(function()
+          return done
+        end)
+        assert.is_true(done)
+        return #api_calls
+      end
+
+      local function both(answer)
+        return { ["owner/alpha"] = answer, ["owner/beta"] = answer }
+      end
+
+      for name, answer in pairs({
+        ["404"] = NOT_FOUND,
+        ["403 without a rate limit"] = { "GitHub API error: HTTP 403", { status = 403, rate_limited = false } },
+        ["301, renamed"] = { "GitHub API error: HTTP 301", { status = 301 } },
+      }) do
+        it("counts as failed one by one after " .. name .. ", with or without data", function()
+          seed_data({ "owner/alpha" })
+          assert.equals(8, cycle(both(answer)))
+          assert.equals(0, cycle(both(answer)))
+          local json = require("lib.nvim.fs.json")
+          local state = json.read(tmp_dir .. "/last_fetch.json")
+          assert.equals(1, state.failed["owner/alpha"].tries)
+          assert.equals(1, state.failed["owner/beta"].tries)
+          -- An hour later both are tried again, on their own.
+          state.failed["owner/alpha"].at = os.time() - 3600
+          state.failed["owner/beta"].at = os.time() - 3600
+          json.write(tmp_dir .. "/last_fetch.json", state)
+          assert.equals(8, cycle(both(answer)))
+          assert.equals(0, cycle(both(answer)))
+        end)
+      end
+
+      for name, answer in pairs({
+        ["no network"] = { "GitHub request failed: Could not resolve host", {} },
+        ["no token, nothing asked"] = { "Token error: not set" },
+        ["a 502"] = { "GitHub API error: HTTP 502", { status = 502 } },
+        ["a 429"] = { "GitHub API error: HTTP 429", { status = 429, rate_limited = true } },
+        ["a rate limit as 403"] = { "GitHub API rate limit exhausted", { status = 403, rate_limited = true } },
+        ["a rejected token, 401"] = { "GitHub API error: HTTP 401: Bad credentials", { status = 401 } },
+        -- The status decides, not the text.
+        ["an error that only mentions 404"] = { "HTTP 404", {} },
+      }) do
+        it("is an outage after " .. name .. ": the next cycle tries all again", function()
+          seed_data()
+          assert.equals(8, cycle(both(answer)))
+          assert.equals(0, vim.fn.filereadable(tmp_dir .. "/last_fetch.json"))
+          assert.equals(8, cycle(both(answer)))
+        end)
+      end
+
+      it("is an outage when only one error is doubtful, in another repository or in the same one", function()
+        local timeout = { "GitHub request failed: timed out", {} }
+        for _, answers in ipairs({
+          { ["owner/alpha"] = NOT_FOUND, ["owner/beta"] = timeout },
+          { ["owner/alpha"] = NOT_FOUND, ["owner/beta"] = NOT_FOUND, ["owner/beta/paths"] = timeout },
+        }) do
+          assert.equals(8, cycle(answers))
+          assert.equals(0, vim.fn.filereadable(tmp_dir .. "/last_fetch.json"))
+        end
+      end)
+    end)
+
     describe("one repository fails while others arrive", function()
       local json = require("lib.nvim.fs.json")
       local HOUR = 3600

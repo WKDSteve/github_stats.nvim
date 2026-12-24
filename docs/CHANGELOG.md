@@ -34,7 +34,7 @@ documented as part of the features they affect in
   without data is reported as an error.
 - **A repository that failed on its own is tried again after about an hour**, not only after `fetch_interval_hours`; the
   wait doubles with every failure up to the interval, and the repositories that arrived are not fetched again. A failing
-  repository without any data is no longer fetched at every start.
+  repository without any data is no longer fetched at every start, also when it is the only one (404, 403).
 - **Remote mode**: a `config.json` that could not be pushed is pushed by the next sync; a conflict in it no longer leaves
   the clone in half a rebase; a data repository that could not be created is not taken for one in use.
 - **Export**: no empty last row, paths with spaces, the period of clones and views in the combined summary, and a warning
