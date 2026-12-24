@@ -735,6 +735,34 @@ describe("fetcher", function()
 
       assert.equals(8, #api_calls)
     end)
+
+    it("tries again at the next cycle when nothing at all could be fetched", function()
+      seed_data()
+      api_responder = function()
+        return nil, "GitHub request failed: Could not resolve host"
+      end
+      local done = 0
+      local function finished()
+        done = done + 1
+      end
+      fetcher.fetch_all(false, finished, { background = true })
+      wait_for(function()
+        return done == 1
+      end)
+      assert.equals(0, vim.fn.filereadable(tmp_dir .. "/last_fetch.json"))
+
+      api_calls = {}
+      api_responder = function()
+        return { count = 1, uniques = 1, clones = {} }, nil
+      end
+      fetcher.fetch_all(false, finished, { background = true })
+      wait_for(function()
+        return done == 2
+      end)
+
+      assert.equals(8, #api_calls)
+      assert.equals(1, vim.fn.filereadable(tmp_dir .. "/last_fetch.json"))
+    end)
   end)
 
   describe("convenience entry points", function()

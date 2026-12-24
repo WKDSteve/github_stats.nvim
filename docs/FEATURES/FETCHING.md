@@ -31,6 +31,7 @@ repository: owner/name"; shown in a background cycle too). Everything else keeps
 interval, and such a partial fetch leaves `last_fetch.json` alone, so it never pushes the regular
 full fetch out. A repository whose fetch keeps failing has no data and is therefore retried by every
 unforced fetch; fix or remove it from `repos`.
+A fetch in which nothing at all arrived (no network) does not count as the last one either: the next cycle tries again.
 `fetcher.last_fetch_summary` records per-repo/metric
 errors, surfaced by `:GithubStats debug`. Manual fetches report live
 progress through the optional [`lib.nvim.progress`](https://github.com/WKDSteve/lib.nvim)
