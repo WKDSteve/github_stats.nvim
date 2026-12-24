@@ -720,6 +720,21 @@ describe("fetcher", function()
         assert.equals(8, #api_calls, content)
       end
     end)
+
+    it("fetches when the last fetch lies in the future (the clock was set back)", function()
+      seed_data()
+      require("lib.nvim.fs.json").write(tmp_dir .. "/last_fetch.json", { timestamp = os.time() + 400 * 86400 })
+
+      local summary
+      fetcher.fetch_all(false, function(s)
+        summary = s
+      end)
+      wait_for(function()
+        return summary ~= nil
+      end)
+
+      assert.equals(8, #api_calls)
+    end)
   end)
 
   describe("convenience entry points", function()
