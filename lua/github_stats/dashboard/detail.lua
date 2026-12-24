@@ -160,7 +160,8 @@ function M.show_detail(repo)
   local period_end = "N/A"
   local total_days = 0
 
-  if clones_stats then
+  -- "N/A" is a repository that was viewed but never cloned: its views have a period.
+  if clones_stats and (clones_stats.period_start ~= "N/A" or not views_stats) then
     period_start = clones_stats.period_start
     period_end = clones_stats.period_end
   elseif views_stats then
