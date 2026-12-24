@@ -47,7 +47,9 @@ end
 ---@return table # Fresh archive skeleton shaped like a raw API response
 local function empty_archive(metric)
   return {
-    timestamp = tostring(os.date("!%Y-%m-%dT%H:%M:%SZ")),
+    -- Older than every fetch: analytics lets the newest record win per day, and an archive stamped with its own
+    -- creation time would hide a finished day in a fetch file synced in later (compact_metric could not see it).
+    timestamp = "1970-01-01T00:00:00Z",
     data = { [metric] = {} },
   }
 end
