@@ -194,6 +194,12 @@ function M.create(opts)
   for _, cmd in ipairs(steps) do
     local res = proc.run(cmd, { timeout_ms = 600000 })
     if not res.ok then
+      -- Without an origin the repository was not created. The folder must not stay: a `.git` in it reads as a clone
+      -- in use, so the plugin would stop fetching here and wait for a workflow that does not exist, and the guide
+      -- would skip this step. Everything in it was written above (it was empty), a history was copied, not moved.
+      if not proc.run({ "git", "-C", dir, "remote", "get-url", "origin" }).ok then
+        vim.fn.delete(dir, "rf")
+      end
       return false, ("%s %s: %s"):format(cmd[1], cmd[cmd[1] == "git" and 4 or 2], proc.reason(res)), copied
     end
   end
