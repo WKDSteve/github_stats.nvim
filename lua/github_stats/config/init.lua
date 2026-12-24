@@ -127,12 +127,13 @@ end
 
 ---Initialize configuration from setup() or config.json
 ---@param opts? GHStats.SetupOptions Setup options
+---@param dir_resolved? boolean `opts.config_dir` is a finished path, not a typed one: a "$NAME" in it is a name
 ---@return boolean, string? # Success flag, error message
-function M.init(opts)
+function M.init(opts, dir_resolved)
   opts = opts or {}
 
   -- Resolve paths
-  PATHS.config_dir = resolve_config_dir(opts.config_dir)
+  PATHS.config_dir = dir_resolved and opts.config_dir or resolve_config_dir(opts.config_dir)
   PATHS.config_file = PATHS.config_dir .. "/config.json"
   PATHS.data_dir = resolve_data_dir(opts.data_dir, PATHS.config_dir)
 

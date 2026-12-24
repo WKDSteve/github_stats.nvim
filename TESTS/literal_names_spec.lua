@@ -80,4 +80,50 @@ describe("a name with a $", function()
       assert.equals(literal, assert(loadfile(path))().plugin_root())
     end)
   end)
+
+  describe("the storage folder", function()
+    it("is the stored one, not the one the variable names", function()
+      assert.equals(literal, require("github_stats.remote").resolve({}, { dir = literal }).dir)
+    end)
+
+    it("is the default one, not the one the variable names", function()
+      local remote = require("github_stats.remote")
+      remote.default_dir = function()
+        return literal
+      end
+      assert.equals(literal, remote.resolve({}, {}).dir)
+    end)
+
+    it("typed in the options resolves ~ and $VAR, once", function()
+      local remote = require("github_stats.remote")
+      vim.env[VAR .. "_BASE"] = literal
+      local dir = remote.resolve({ storage = { dir = "$" .. VAR .. "_BASE/x" } }, {}).dir
+      vim.env[VAR .. "_BASE"] = nil
+      assert.equals(literal .. "/x", dir)
+      assert.equals(other, remote.resolve({ storage = { dir = literal } }, {}).dir)
+      assert.equals(vim.fs.normalize("~/x"), remote.resolve({ storage = { dir = "~/x" } }, {}).dir)
+    end)
+
+    it("is where the configuration is read and the history is kept", function()
+      put(literal .. "/config.json", '{"repos":["me/mine"]}')
+      vim.fn.mkdir(literal .. "/.git", "p")
+      put(other .. "/config.json", '{"repos":["me/foreign"]}')
+      local remote = require("github_stats.remote")
+      remote.state_file = function()
+        return tmp .. "/state.json"
+      end
+      assert.is_true(remote.write_state({ mode = "remote", repo = "me/data", dir = literal }))
+      require("github_stats.background").start = function() end
+      assert.is_true(require("github_stats").reload_storage())
+      local config = require("github_stats.config")
+      assert.same({ "me/mine" }, config.get().repos)
+      assert.equals(literal .. "/data", config.get_storage_root())
+    end)
+
+    it("typed as config_dir still resolves $VAR", function()
+      local config = require("github_stats.config")
+      assert.is_true((config.init({ config_dir = literal })))
+      assert.equals(other, config.get_config_dir())
+    end)
+  end)
 end)
