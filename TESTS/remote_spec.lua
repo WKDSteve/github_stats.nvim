@@ -733,6 +733,21 @@ describe("remote", function()
         assert.equals('{"repos":["me/a"]}', vim.trim(vim.fn.readfile(tmp .. "/writer/config.json")[1]))
       end)
 
+      it("is left alone while a rebase waits for the user", function()
+        local vault = tmp .. "/vault"
+        vim.fn.writefile({ '{"repos":["me/a"]}' }, vault .. "/config.json")
+        git({ "commit", "--quiet", "-am", "own" }, vault)
+        workflow_pushes("config.json", '{"repos":["me/b"]}')
+        local pull = vim.system({ "git", "pull", "--quiet", "--rebase" }, { cwd = vault, env = env, text = true }):wait(30000)
+        assert.are_not.equal(0, pull.code)
+        vim.fn.writefile({ '{"repos":["me/a","me/b"]}' }, vault .. "/config.json")
+
+        assert.is_false(sync().ok)
+
+        assert.same({ '{"repos":["me/a","me/b"]}' }, vim.fn.readfile(vault .. "/config.json"))
+        assert.equals(1, vim.fn.isdirectory(vault .. "/.git/rebase-merge"))
+      end)
+
       it("stays readable when another machine changed the same line", function()
         vim.fn.writefile({ '{"repos":["me/a"]}' }, tmp .. "/vault/config.json")
         workflow_pushes("config.json", '{"repos":["me/b"]}')
