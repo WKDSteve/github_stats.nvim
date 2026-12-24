@@ -40,12 +40,19 @@ describe("dashboard integration", function()
 
       local original_get = config.get
       local original_get_repos = config.get_repos
+      local original_storage_root = config.get_storage_root
 
       config.get = function()
         return config_stub
       end
       config.get_repos = function()
         return config_stub.repos
+      end
+      -- Without a setup() there is no storage folder yet: joining a path onto nil is an error on Neovim 0.11, and
+      -- 0.12 looks in the root of the file system.
+      local storage_root = vim.fn.tempname()
+      config.get_storage_root = function()
+        return storage_root
       end
 
       local dashboard_state = require("github_stats.dashboard.state")
@@ -73,6 +80,7 @@ describe("dashboard integration", function()
       end)
       config.get = original_get
       config.get_repos = original_get_repos
+      config.get_storage_root = original_storage_root
 
       ---@diagnostic disable: undefined-field
       assert.is_true(ok, tostring(err))
