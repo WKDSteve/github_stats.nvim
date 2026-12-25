@@ -29,6 +29,9 @@ describe("a name with a $", function()
     literal, other = tmp .. "/$" .. VAR, tmp .. "/val"
     vim.fn.mkdir(literal, "p")
     vim.fn.mkdir(other, "p")
+    -- the cwd is a resolved path: the temp folder may be behind a link
+    tmp = vim.fs.normalize(vim.uv.fs_realpath(tmp) or tmp, { expand_env = false })
+    literal, other = tmp .. "/$" .. VAR, tmp .. "/val"
     vim.env[VAR] = "val"
   end)
 
