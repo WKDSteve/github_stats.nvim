@@ -55,6 +55,32 @@ local function empty_archive(metric)
 end
 
 ---@internal
+---Copy the bytes of a broken archive beside it (`lib.nvim.fs.quarantine`: no earlier copy is overwritten).
+---@param path string
+---@return string? backup_path
+---@return string? err
+local function keep_aside(path)
+  local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
+  if not found then
+    return nil, "lib.nvim.fs.quarantine is missing, update lib.nvim"
+  end
+  local file, open_err = io.open(path, "rb")
+  if not file then
+    return nil, tostring(open_err)
+  end
+  local content, read_err = file:read("*a")
+  file:close()
+  if not content then
+    return nil, tostring(read_err)
+  end
+  local backup_path, ok, err = quarantine(path, content)
+  if not ok then
+    return nil, tostring(err)
+  end
+  return backup_path
+end
+
+---@internal
 ---Load the archive file for repo/metric, or a fresh skeleton shaped like a
 ---raw API response so it merges into the same code path as any other fetch.
 ---
@@ -83,29 +109,12 @@ local function load_archive(dir, metric)
     return parsed, path, nil
   end
 
-  -- File exists but is unreadable or malformed: back up the original bytes
-  -- once (never overwritten by a later failed load) so a corrupt-but-present
-  -- file is not silently repointed to an empty skeleton with no trace of
-  -- what it held.
-  local backup_path = path .. ".corrupt"
-  if uv.fs_stat(backup_path) == nil then
-    local file = io.open(path, "rb")
-    if file then
-      local content = file:read("*a")
-      file:close()
-      if content and content ~= "" then
-        local backup = io.open(backup_path, "wb")
-        if backup then
-          backup:write(content)
-          backup:close()
-        end
-      end
-    end
-  end
+  -- File exists but is unreadable or malformed: its bytes are copied beside it, each broken
+  -- version to a file of its own. The caller does not write over the archive either way.
+  local backup_path, keep_err = keep_aside(path)
+  local kept = backup_path and ("original kept at " .. backup_path) or ("no copy of it: " .. tostring(keep_err))
 
-  return empty_archive(metric),
-    path,
-    str_format("archive %s unreadable or malformed: %s (original kept at %s)", path, tostring(read_err), backup_path)
+  return empty_archive(metric), path, str_format("archive %s unreadable or malformed: %s (%s)", path, tostring(read_err), kept)
 end
 
 ---@internal

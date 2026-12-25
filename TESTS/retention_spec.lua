@@ -214,6 +214,27 @@ describe("retention", function()
       assert.same(wrong_shape, backed_up)
     end)
 
+    it("keeps every broken version of the archive, and none is overwritten", function()
+      for offset = 0, 20 do
+        write_views_fetch(offset)
+      end
+      local archive_path = storage.get_metric_dir(REPO, "views") .. "/_archive.json"
+      -- valid JSON of the wrong shape: the shape that reaches the archive loader
+      local one, two = '{"timestamp":"one","data":{}}', '{"timestamp":"two","data":{}}'
+
+      vim.fn.writefile({ one }, archive_path)
+      retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+      vim.fn.writefile({ two }, archive_path)
+      local _, err = retention.compact_metric(REPO, "views", { cutoff_days = 15 })
+
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_not_nil(err:find("_archive.json.corrupt.2", 1, true))
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same({ one }, vim.fn.readfile(archive_path .. ".corrupt"))
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same({ two }, vim.fn.readfile(archive_path .. ".corrupt.2"))
+    end)
+
     it("dry_run reports what would happen without touching the filesystem", function()
       for offset = 0, 20 do
         write_views_fetch(offset)
