@@ -114,6 +114,10 @@ It lies in the history folder and travels with it, so a machine that only pulls 
 `stars` is the star count at `public_at`: the same answer holds it, so it costs no request.
 Only the current number, no history and nobody's name; missing means unknown, not 0.
 
+When a renamed repository turns private, or is missing from a whole listing, its entry goes
+together with the old name. The files stay, but the time before the rename is no longer read
+along, not even when the repository is public again later.
+
 A repository GitHub calls private is never named in it, and one that becomes private is
 taken out. A repository in `repos` that is in no listing costs one request a day for
 this. A broken file is copied to `repos.json.corrupt` before a new one is written; one
