@@ -99,6 +99,10 @@ classic token.
   clone that did it on its own could no longer be fast-forwarded.
 - This machine never fetches in remote mode: a second fetcher would fetch twice and
   leave files in a clone nobody commits.
+- The repositories `watch_users` finds are listed by the workflow in `data/repos.json`
+  ([FETCHING.md](FETCHING.md#what-the-collector-learns-about-the-repositories-datareposjson));
+  this machine tracks them from there. Until a workflow that writes the file has run, only
+  the ones in `repos` show up here (`:checkhealth github_stats` says so).
 - To track another repository, edit `config.json` in the clone (`:checkhealth github_stats`
   shows where it is), then `:GithubStats sync`.
 

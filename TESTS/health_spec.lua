@@ -273,6 +273,17 @@ describe("health", function()
       package.loaded["github_stats.remote"] = real_remote
     end)
 
+    it("says why the watched repositories do not show up while the workflow has not written them down", function()
+      cfg.watch_users = { "acme" }
+      health_mod.check()
+      assert.is_true(reported("info", "has not written data/repos.json yet"))
+
+      vim.fn.mkdir(tmp_dir .. "/data", "p")
+      vim.fn.writefile({ "{ broken" }, tmp_dir .. "/data/repos.json")
+      health_mod.check()
+      assert.is_true(reported("warn", "data/repos.json is broken"))
+    end)
+
     it("needs no token, no curl and no API probe on this machine: info, never an error", function()
       token, token_err = nil, "Environment variable GITHUB_TOKEN not set or empty"
       curl_responder = function()

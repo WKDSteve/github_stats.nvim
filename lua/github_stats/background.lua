@@ -45,6 +45,8 @@ local function run_cycle(first)
   -- opened within the hour pull once, not ten times.
   local remote = require("github_stats.remote")
   if remote.active() then
+    -- Who is watched was found by the workflow; an answer from before a switch to remote mode is out of date.
+    config.set_discovered_repos(nil)
     if
       first and not remote.start_sync_due(remote.current() --[[@as GHStats.Storage]])
     then
@@ -68,13 +70,29 @@ local function run_cycle(first)
   local cfg = config.get()
   local watch_users = cfg and cfg.watch_users or {}
 
+  -- What GitHub says about the repositories themselves (public? renamed?), kept beside the history. Never in the way of
+  -- the fetch: a failure only means that a repository does not count as public.
+  ---@param listing GHStats.Listing|nil
+  local function learn(listing)
+    vim.schedule(function()
+      pcall(function()
+        local manifest = require("github_stats.repo_manifest")
+        if listing then
+          manifest.record({ listing = listing })
+        end
+        manifest.check_explicit((config.get() or {}).repos or {}, { listing = listing })
+      end)
+    end)
+  end
+
   if #watch_users == 0 then
     fetcher.fetch_all(false, nil, { background = true })
+    learn(nil)
     return
   end
 
   local repo_discovery = require("github_stats.repo_discovery")
-  repo_discovery.discover(watch_users, function(repo_names, errors)
+  repo_discovery.discover(watch_users, function(repo_names, errors, listing)
     -- A listing that failed (rate limit, a later page, no network) is not "these repositories are gone": what was
     -- tracked stays until a complete listing says otherwise. The static ones among them are deduplicated anyway.
     if next(errors) ~= nil then
@@ -87,6 +105,7 @@ local function run_cycle(first)
     end
 
     fetcher.fetch_all(false, nil, { background = true })
+    learn(listing)
   end)
 end
 

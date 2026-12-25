@@ -64,7 +64,8 @@ The plugin uses GitHub REST API v3:
 - `GET /repos/{owner}/{repo}/traffic/views` – View statistics
 - `GET /repos/{owner}/{repo}/traffic/popular/referrers` – Top referrers
 - `GET /repos/{owner}/{repo}/traffic/popular/paths` – Top paths
-- `GET /users/{username}/repos?per_page=100&page=N` – Repository discovery for `watch_users`
+- `GET /users/{username}/repos?per_page=100&page=N` – Repository discovery for `watch_users` (public repositories only)
+- `GET /repos/{owner}/{repo}` – Whether a repository of the `repos` list is public, once a day, for `data/repos.json`
 
 All four traffic endpoints are a **rolling 14-day window** on GitHub's side,
 refreshed daily. That single fact drives three otherwise unrelated

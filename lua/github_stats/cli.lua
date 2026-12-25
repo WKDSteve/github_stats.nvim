@@ -272,9 +272,12 @@ local function collect(opts)
   local discovery_errors = {}
   local cfg = config.get()
   local users = (not opts.repos and cfg and cfg.watch_users) or {}
+  ---@type GHStats.Listing|nil
+  local listing
   if #users > 0 then
     local discovered = false
-    require("github_stats.repo_discovery").discover(users, function(names, errors)
+    require("github_stats.repo_discovery").discover(users, function(names, errors, l)
+      listing = l
       config.set_discovered_repos(names)
       discovery_errors = errors or {}
       discovered = true
@@ -288,6 +291,28 @@ local function collect(opts)
     for user, err in pairs(discovery_errors) do
       config.notify(("[github-stats] Failed to discover repos for '%s': %s"):format(user, err), "warn")
     end
+  end
+
+  -- What the repositories are (public? renamed?), kept beside the history for the machines that only pull it. Before
+  -- the fetch: a renamed repository's history then goes on under the new name in this very run.
+  local manifest = require("github_stats.repo_manifest")
+  local manifest_done, manifest_err = false, nil
+  if listing then
+    local _, record_err = manifest.record({ listing = listing })
+    manifest_err = record_err
+  end
+  manifest.check_explicit((config.get() or {}).repos or {}, { listing = listing, force = opts.force }, function(_, check_err)
+    manifest_err = manifest_err or check_err
+    manifest_done = true
+  end)
+  if not wait(opts.timeout_s, function()
+    return manifest_done
+  end) then
+    say(io.stderr, ("error: asking about the listed repositories took longer than %ds"):format(opts.timeout_s))
+    return 3
+  end
+  if manifest_err then
+    config.notify("[github-stats] " .. manifest_err, "warn")
   end
 
   -- root.json sits at one fixed place and names where the digests are, for every reader. A run on other folders

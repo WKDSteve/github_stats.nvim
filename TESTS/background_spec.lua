@@ -263,6 +263,25 @@ describe("background", function()
       assert.equals(1, #fetch_calls)
     end)
 
+    it("writes down what the listing said, without holding up the fetch", function()
+      config.init({ config_dir = tmp_dir, repos = {}, watch_users = { "acme" } })
+      package.loaded["github_stats.repo_manifest"] = nil
+      discovery_responder = function()
+        local found = { { name = "acme/one", id = 1, fork = false, archived = false } }
+        return { "acme/one" }, {}, { found = found, complete = { "acme" }, failed = {} }
+      end
+
+      start_captured()
+      deferred[1].fn()
+      assert.equals(1, #fetch_calls)
+
+      local manifest = require("github_stats.repo_manifest")
+      assert.is_true(vim.wait(2000, function()
+        return manifest.is_public("acme/one")
+      end, 5))
+      package.loaded["github_stats.repo_manifest"] = nil
+    end)
+
     it("warns about a failed discovery but still fetches", function()
       config.init({ config_dir = tmp_dir, repos = { "owner/alpha" }, watch_users = { "acme" } })
       discovery_responder = function()
@@ -441,6 +460,21 @@ describe("background in remote mode", function()
     first()
     assert.equals(1, due_calls)
     assert.equals(1, syncs)
+  end)
+
+  it("goes by what the workflow found, not by a listing from before the switch to remote mode", function()
+    local config = require("github_stats.config")
+    local tmp = vim.fn.tempname()
+    config.init({ config_dir = tmp, repos = {}, watch_users = { "acme" } })
+    vim.fn.mkdir(tmp .. "/data", "p")
+    vim.fn.writefile({ '{ "schema": 1, "repos": { "acme/from-workflow": { "id": 1 } } }' }, tmp .. "/data/repos.json")
+    config.set_discovered_repos({ "acme/from-before" })
+
+    local first = captured()
+    first()
+    local tracked = config.get_repos()
+    vim.fn.delete(tmp, "rf")
+    assert.same({ "acme/from-workflow" }, tracked)
   end)
 
   it("does not pull on start when the last sync is younger than sync_on_start", function()

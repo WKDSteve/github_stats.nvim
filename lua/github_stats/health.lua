@@ -432,6 +432,16 @@ function M.check()
       if type(cfg.watch_exclude) == "table" and #cfg.watch_exclude > 0 then
         health.info(str_format("Not tracked among them (watch_exclude): %s", table.concat(cfg.watch_exclude, ", ")))
       end
+      if remote_mode then
+        local _, state = require("github_stats.repo_manifest").read()
+        if state == "missing" then
+          health.info(
+            "The workflow has not written data/repos.json yet: it collects the watched repositories, but only the ones in 'repos' show up here (it does since a newer pin, :GithubStats setup)"
+          )
+        elseif state ~= "ok" then
+          health.warn(str_format("data/repos.json is %s: only the repositories in 'repos' show up here", state))
+        end
+      end
     else
       health.info("No watch_users configured - only explicitly listed repos are tracked")
     end
