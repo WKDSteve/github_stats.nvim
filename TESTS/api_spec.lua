@@ -32,7 +32,7 @@ describe("api", function()
   ---Run the event loop until `pred` holds (api.lua schedules every callback).
   ---@param pred fun(): boolean
   local function wait_for(pred)
-    vim.wait(2000, pred, 5)
+    assert.is_true(vim.wait(2000, pred, 5), "what the case waits for did not happen")
   end
 
   before_each(function()

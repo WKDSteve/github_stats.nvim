@@ -19,7 +19,7 @@ describe("fetcher", function()
 
   ---@param pred fun(): boolean
   local function wait_for(pred)
-    vim.wait(2000, pred, 5)
+    assert.is_true(vim.wait(2000, pred, 5), "what the case waits for did not happen")
   end
 
   ---@param kind? string only count notifications whose message contains this
