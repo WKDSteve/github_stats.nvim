@@ -61,6 +61,21 @@ local function reload()
   end
 end
 
+---Keep the answer of the guide on this machine, and say when that failed or a broken file was set aside.
+---@param patch GHStats.StorageState|table
+---@return boolean saved
+local function remember(patch)
+  local ok, err, backup = remote.write_state(patch)
+  if not ok then
+    note({ "The answer could not be saved on this machine:", tostring(err) })
+    return false
+  end
+  if backup then
+    note({ "The file with the earlier answer was broken; it is kept at", backup })
+  end
+  return true
+end
+
 ---@param cmd string[]
 ---@param opts? GHStats.Remote.ProcOpts
 ---@return GHStats.Remote.ProcResult
@@ -330,14 +345,16 @@ local function flow(opts)
   if remote.status(s) ~= "ready" then
     local _, idx = M.ui.select({ title = "Where should the GitHub traffic history live?", selection = CHOICES })
     if idx == nil or idx == 3 then
-      remote.write_state({ deferred = true })
-      if opts.auto then
+      local saved = remember({ deferred = true })
+      if saved and opts.auto then
         require("github_stats.config").notify("[github-stats] Setup postponed; :GithubStats setup whenever you like", "info")
       end
       return
     end
     if idx == 2 then
-      remote.write_state({ mode = "local", deferred = false })
+      if not remember({ mode = "local", deferred = false }) then
+        return
+      end
       reload()
       note({
         "Local mode: this Neovim fetches once a day into its own folder.",
@@ -373,7 +390,9 @@ local function flow(opts)
   if not ensure_repository(s, repo, login) then
     return
   end
-  remote.write_state({ mode = "remote", repo = repo, dir = s.dir, deferred = false })
+  if not remember({ mode = "remote", repo = repo, dir = s.dir, deferred = false }) then
+    return
+  end
   reload()
 
   ensure_pin(s, repo)

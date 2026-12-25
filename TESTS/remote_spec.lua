@@ -252,6 +252,71 @@ describe("remote", function()
       remote.write_state({ repo = false, deferred = false })
       assert.same({ mode = "remote", deferred = false }, remote.read_state())
     end)
+
+    ---@param path string
+    ---@param text string
+    local function put(path, text)
+      local fd = assert(io.open(path, "wb"))
+      fd:write(text)
+      fd:close()
+    end
+    ---@param path string
+    ---@return string
+    local function bytes(path)
+      local fd = assert(io.open(path, "rb"))
+      local text = fd:read("*a")
+      fd:close()
+      return text
+    end
+
+    it("keeps every broken version before a new file replaces it", function()
+      local path = remote.state_file()
+      put(path, "{ first")
+      local ok, _, backup = remote.write_state({ mode = "local" })
+      assert.is_true(ok)
+      assert.equals(path .. ".corrupt", backup)
+      put(path, '["second"]')
+      ok, _, backup = remote.write_state({ mode = "remote" })
+      assert.is_true(ok)
+      assert.equals(path .. ".corrupt.2", backup)
+      assert.equals("{ first", bytes(path .. ".corrupt"))
+      assert.equals('["second"]', bytes(path .. ".corrupt.2"))
+      assert.same({ mode = "remote" }, remote.read_state())
+    end)
+
+    it("takes a file with a UTF-8 BOM for what it is", function()
+      put(remote.state_file(), "\239\187\191" .. '{"repo": "me/data"}')
+      local ok, _, backup = remote.write_state({ mode = "remote" })
+      assert.is_true(ok)
+      assert.is_nil(backup)
+      assert.same({ mode = "remote", repo = "me/data" }, remote.read_state())
+    end)
+
+    it("is not replaced when it cannot be copied, or not be read", function()
+      local path = remote.state_file()
+      local saved = package.loaded["lib.nvim.fs.quarantine"]
+      package.loaded["lib.nvim.fs.quarantine"] = function(p)
+        return p .. ".corrupt", false, "ENOSPC"
+      end
+      put(path, "{ no room for a copy")
+      local ok, err = remote.write_state({ mode = "local" })
+      package.loaded["lib.nvim.fs.quarantine"] = saved
+      assert.is_false(ok)
+      assert.matches("ENOSPC", err)
+      assert.equals("{ no room for a copy", bytes(path))
+
+      local good = '{"mode": "remote", "repo": "me/data"}'
+      put(path, good)
+      local real_read = package.loaded["lib.nvim.fs.read"]
+      package.loaded["lib.nvim.fs.read"] = function()
+        return nil, "open failed: Permission denied"
+      end
+      ok, err = remote.write_state({ mode = "local" })
+      package.loaded["lib.nvim.fs.read"] = real_read
+      assert.is_false(ok)
+      assert.matches("Permission denied", err)
+      assert.equals(good, bytes(path))
+    end)
   end)
 
   describe("proc.run", function()
@@ -1105,6 +1170,14 @@ describe("remote", function()
       assert.equals("local", remote.read_state().mode)
       assert.equals(1, reloads)
       assert.is_nil(call_of("gh"))
+    end)
+
+    it("says when the answer cannot be saved, and changes nothing", function()
+      vim.fn.mkdir(remote.state_file(), "p") -- a folder where the file should be
+      picks = { 2 }
+      wizard.open()
+      assert.equals(0, reloads)
+      assert.matches("could not be saved", notes[#notes])
     end)
 
     it("clones an existing data repository, sets the secret through stdin, starts the workflow", function()
