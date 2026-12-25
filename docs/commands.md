@@ -144,7 +144,7 @@ Displays detailed statistics for a single repository and metric, including total
 ### Autocompletion:
 - Repository names from configuration
 - Metric types: `clones`, `views`
-- Date preset names at both date slots — but see the warning below
+- Date preset names at both date slots (the end date itself takes `YYYY-MM-DD` only)
 
 `{start_date}` may also be a date preset name (`this_month`, `last_week`, a
 custom one): it sets both ends, and `end_date` is ignored. Anything else is
@@ -415,7 +415,7 @@ Renders GitHub traffic data as ASCII sparklines or comparison charts. Provides v
 - `{repo}` – Repository identifier (`owner/repo`)
 - `{metric}` – `clones`, `views`, or `both` (comparison)
 - `[start_date|time_range]` (optional) – Either a start date (`YYYY-MM-DD`) **or** a relative time range
-- `[end_date]` (optional) – End date (`YYYY-MM-DD`); ignored when the third argument was a time range
+- `[end_date]` (optional) – End date (`YYYY-MM-DD`); only after a start date, not after a time range
 
 **The third argument does double duty.** Without a fourth argument it is a
 *time range*: `30d`, `8w`, `6m`, `1y`, `all`, `since:YYYY-MM-DD`, a preset name
@@ -427,7 +427,7 @@ else is rejected. See
 ### Autocompletion:
 - Repository names
 - Metric types: `clones`, `views`, `both`
-- Date presets at both date slots
+- Date presets at both date slots (the end date itself takes `YYYY-MM-DD` only)
 
 ### Smart Defaults:
 - No third argument → All available data

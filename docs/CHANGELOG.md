@@ -108,7 +108,7 @@ documented as part of the features they affect in
   `default = true` — so colours come from the user's colourscheme and a single
   `:hi link` overrides them permanently. Before this there was no
   `nvim_buf_add_highlight`, no extmark and no `hl_group` anywhere in `lua/`.
-  Deliberately not a theme system; `dashboard.theme` stays reserved. Placement
+  Deliberately not a theme system. Placement
   is structural: `build_lines()` hands over the geometry it already knows
   rather than letting the highlighter re-derive the layout from the finished
   text.

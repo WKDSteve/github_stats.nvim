@@ -35,11 +35,11 @@ data's own min/max) for a single metric, or two stacked sparklines
 Without `vim.g.have_nerd_font` the ramp falls back to ASCII (`.,-=+*#@`),
 resolved once per call so one row cannot mix the two sets.
 
-The third positional slot takes either a start date or a *time range*: an
-argument that looks like `Nd` or contains `last` (`30d`, `last_month`) is
-passed to `analytics.query_metric` as `time_range` and the fourth slot is
-ignored; anything else is treated as `start_date` with the fourth slot as
-`end_date`.
+Without a fourth argument the third is a *time range*, resolved by
+`analytics.parse_time_range` (`30d`, `6m`, `since:YYYY-MM-DD`, a date preset
+name, or a single date meaning "from that day on"). With a fourth argument
+both are the start and end date and must be `YYYY-MM-DD`. Anything else is
+rejected with an error.
 
 ## Period-over-period diff
 

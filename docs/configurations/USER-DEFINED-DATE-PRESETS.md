@@ -31,24 +31,16 @@ Date presets allow quick access to common time ranges without typing full ISO da
 
 ## Where presets actually resolve
 
-Tab-completion offers preset names in more places than the code resolves
-them. Verified against the current source:
-
 | Where | Resolves a preset? |
 |---|---|
-| The dashboard's `T` prompt | **Yes**, always — it goes straight through `analytics.parse_time_range`, which falls back to `date_presets.resolve` |
-| `:GithubStats chart {repo} {metric} <here>` | **Only** if the name contains `last` or looks like `Nd`. `chart.lua` routes those to `time_range`; anything else it treats as a literal start date |
-| `:GithubStats show {repo} {metric} <here>` | **No.** `show.lua` passes the argument straight to `query_metric` as `start_date`, where `parse_date` accepts `YYYY-MM-DD` and nothing else |
-| `:GithubStats diff {repo} {metric} <p1> <p2>` | **No** (and completion does not offer them here). `parse_period` accepts `YYYY-MM` and `YYYY` only |
+| The dashboard's `T` prompt | **Yes**, every name |
+| `:GithubStats chart {repo} {metric} <here>` | **Yes**, every name, as long as no end date follows |
+| `:GithubStats show {repo} {metric} <here>` | **Yes**, every name. It sets both ends; an end date after it is ignored |
+| `:GithubStats diff {repo} {metric} <p1> <p2>` | **No** (and completion does not offer them here). The periods are `YYYY-MM` or `YYYY` |
 
-The failure mode is silent, which is why it is worth knowing: a name that
-does not resolve is parsed as a date, fails to parse, and becomes *no
-filter at all* — so `:GithubStats show user/repo clones this_month` reports
-the full stored history rather than this month, and looks like it worked.
-
-Until that is fixed in code, the reliable way to use a preset outside the
-dashboard is to name it so it contains `last` and to use `chart`, or to pass
-explicit ISO dates.
+The end-date argument of `chart` and `show` takes `YYYY-MM-DD` only, although
+completion offers preset names there after a start date. A name that does not
+resolve is rejected with an error.
 
 ---
 
@@ -99,8 +91,8 @@ Available built-in presets:
 :GithubStats chart username/repo clones last_month
 ```
 
-At the dashboard's `T` prompt, every name in the table above works,
-`this_quarter` included.
+Every name in the table above works in `chart`, in `show` and at the
+dashboard's `T` prompt.
 
 ---
 
