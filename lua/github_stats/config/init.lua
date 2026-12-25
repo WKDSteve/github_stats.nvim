@@ -34,12 +34,14 @@ local DEFAULT_CONFIG = require("github_stats.config.DEFAULTS")
 local lib_config = require("lib.lua.config")
 
 ---The two layers over `DEFAULT_CONFIG`. `token_file` and `digest_dir` have no default (unset means "not
----used" / `stdpath("data")/github_stats.nvim`), so they are allowed without one. `notify` is looked up
+---used" / `stdpath("data")/github_stats.nvim`), so they are allowed without one. `watch_exclude` and `watch_forks`
+---have none either, on purpose: every default is written into a new config.json, and there an unset key keeps meaning
+---"as before", also to an older plugin that reads the same file and would report a key it does not know. `notify` is looked up
 ---when it is called, `M.notify` is defined further down.
 local store = lib_config.new(DEFAULT_CONFIG, {
   name = "github_stats",
   layers = { "file", "setup" },
-  optional = { token_file = "string", digest_dir = "string" },
+  optional = { token_file = "string", digest_dir = "string", watch_exclude = "table", watch_forks = "boolean" },
   notify = function(message)
     M.notify("[github-stats] " .. message, "warn")
   end,
@@ -213,14 +215,28 @@ function M.get()
   return config
 end
 
----@type string[]
-local discovered_repos = {}
+---What this session found through `watch_users`; nil while it has not looked itself.
+---@type string[]|nil
+local discovered_repos = nil
 
 ---Set the repositories discovered via `watch_users` (replaces any previous set)
----@param repos string[] Repository names ("owner/repo") discovered from watch_users
+---@param repos string[]|nil Repository names ("owner/repo") discovered from watch_users; nil: none known
 ---@return nil
 function M.set_discovered_repos(repos)
-  discovered_repos = repos or {}
+  discovered_repos = repos
+end
+
+---@internal
+---The repositories `watch_users` found. `watch_exclude` applies here again, so a changed list takes effect without a new listing.
+---@return string[]
+local function watched_repos()
+  if not discovered_repos then
+    return {}
+  end
+  local filter = require("github_stats.watch_filter")
+  return vim.tbl_filter(function(repo)
+    return not filter.excluded(repo, (config or {}).watch_exclude)
+  end, discovered_repos)
 end
 
 ---Get list of repositories: the explicitly configured `repos` plus any
@@ -233,7 +249,8 @@ function M.get_repos()
   end
 
   local static_repos = config.repos or {}
-  if #discovered_repos == 0 then
+  local watched = watched_repos()
+  if #watched == 0 then
     -- Shallow copy: static_repos is the live config.repos array. Handing it
     -- out by reference lets a caller's in-place table.sort() (e.g.
     -- github_stats.dashboard.render, which sorts state.repos on every
@@ -245,7 +262,7 @@ function M.get_repos()
   for _, repo in ipairs(static_repos) do
     table.insert(combined, repo)
   end
-  for _, repo in ipairs(discovered_repos) do
+  for _, repo in ipairs(watched) do
     table.insert(combined, repo)
   end
 

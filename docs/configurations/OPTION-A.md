@@ -119,6 +119,17 @@ require("github_stats").setup({
 `watch_users` is re-resolved on every background cycle (see below), so new
 repos show up automatically. It's additive to `repos`, not a replacement.
 
+Leave some of them out with `watch_exclude`, and all forks with
+`watch_forks = false` (neither ever applies to `repos`):
+
+```lua
+require("github_stats").setup({
+  watch_users = { "username" },
+  watch_exclude = { "username/old-site", "*-archive" },
+  watch_forks = false,
+})
+```
+
 ### Disabling Background Fetching
 
 By default, the plugin runs a silent background cycle for the whole

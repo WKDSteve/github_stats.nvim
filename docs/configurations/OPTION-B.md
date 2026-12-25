@@ -171,6 +171,8 @@ When first created, the file contains:
 |-------|------|----------|---------|-------------|
 | `repos` | `array` | Yes, unless `watch_users` is set | `[]` | List of individually tracked repositories in "owner/repo" format |
 | `watch_users` | `array` | No | `[]` | GitHub usernames whose public repos are auto-discovered and tracked in addition to `repos` |
+| `watch_exclude` | `array` | No | - | Found repositories that are not tracked: `owner/name` or a name, `*` as wildcard. Never applies to `repos` |
+| `watch_forks` | `boolean` | No | - (`true`) | Whether found forks are tracked. Never applies to `repos` |
 | `background.enabled` | `boolean` | No | `true` | Master switch for the silent background fetch/discovery cycle |
 | `token_source` | `string` | No | `"env"` | Token source: `"env"` or `"file"` |
 | `token_env_var` | `string` | No | `"GITHUB_TOKEN"` | Environment variable name (when `token_source="env"`) |

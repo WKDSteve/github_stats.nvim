@@ -63,6 +63,8 @@ local function answer(url)
     return {
       { id = 1, full_name = user .. "/alpha", private = false },
       { id = 2, full_name = user .. "/beta", private = false },
+      { id = 3, full_name = user .. "/left-out", private = false },
+      { id = 4, full_name = user .. "/forked", private = false, fork = true },
     }
   elseif path:match("^/repos/[^/]+/[^/]+$") then
     return { id = 9, full_name = path:match("^/repos/(.*)$"), private = false }

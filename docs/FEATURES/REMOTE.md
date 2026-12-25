@@ -67,7 +67,8 @@ it again resumes where it stopped.
    - It does not: it is created **private**, with the workflow, a README and your
      `config.json`. If this machine already has a local history, the guide offers to
      take it over, so nothing collected so far is lost. Without one it asks what the
-     workflow should track: all public repositories of your login (`watch_users`), a
+     workflow should track: all public repositories of your login except forks
+     (`watch_users`, `watch_forks = false`), a
      list you type (`repos`), or nothing yet (you edit `config.json` later).
 4. **The secret `GH_STATS_TOKEN`** the workflow reads the traffic with. The guide
    offers to set it from the token this plugin already uses (handed to `gh secret set`
@@ -125,6 +126,9 @@ whatever is on `main` tomorrow: `PLUGIN_REF` and `LIB_REF` name a tag (`collect-
 that exists on both repositories. These tags are cut only for this workflow; they are
 not releases and promise no version.
 
+- **A new option the workflow reads (`watch_exclude`, `watch_forks`) has no effect until the
+  workflow runs a tag that knows it.** An older one reports an unknown key and goes on without
+  it. Move the pin first, then add the key.
 - The plugin knows its pin (`remote.COLLECT_REF`). A new data repository gets it.
 - `:GithubStats setup` compares the clone's workflow with it and offers to move an
   older pin (or `main`, which the first data repositories had): it rewrites the

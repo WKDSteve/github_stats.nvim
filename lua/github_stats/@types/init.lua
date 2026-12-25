@@ -20,6 +20,8 @@
 ---@field notify_fetch? boolean Notify at startup whether a fetch was performed or not
 ---@field repos? string[] List of individually tracked repositories ("owner/repo")
 ---@field watch_users? string[] GitHub usernames whose public repositories are auto-discovered and tracked in addition to `repos`
+---@field watch_exclude? string[] Repositories found through `watch_users` that are not tracked: "owner/name" or a name alone, `*` for any run of characters. Never applies to `repos`.
+---@field watch_forks? boolean Whether forks found through `watch_users` are tracked (unset: true). Never applies to `repos`.
 ---@field background? GHStats.BackgroundConfig Background fetch/discovery configuration
 ---@field retention? GHStats.RetentionConfig Data retention configuration (archiving/pruning old metric files)
 ---@field token_source? "env"|"file" Token source

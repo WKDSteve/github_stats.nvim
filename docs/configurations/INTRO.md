@@ -11,6 +11,8 @@
       - [`storage`](#storage)
       - [`repos`](#repos)
       - [`watch_users`](#watch_users)
+      - [`watch_exclude`](#watch_exclude)
+      - [`watch_forks`](#watch_forks)
       - [`background.enabled`](#backgroundenabled)
       - [`token_source`](#token_source)
       - [`token_env_var`](#token_env_var)
@@ -135,6 +137,21 @@ require("github_stats").setup({
   watch_users = { "username" },  -- tracks every public repo of "username"
 })
 ```
+
+#### `watch_exclude`
+**Type:** `string[]`
+**Default:** unset (nothing is left out)
+**Example:** `["username/old-site", "*-archive"]`
+
+Repositories found through `watch_users` that are not tracked. An entry with a `/` is compared with `owner/name`, one without with the name alone; `*` stands for any run of characters, upper and lower case do not count. It never applies to `repos`: a repository listed there is tracked. The history of a repository that is left out later stays on disk and shows again when the entry is removed.
+
+#### `watch_forks`
+**Type:** `boolean`
+**Default:** unset, which means `true`
+
+Whether forks found through `watch_users` are tracked. It never applies to `repos`. Without the key a configuration behaves as it did before the key existed; the setup guide writes `false` into the configuration of a **new** data repository, because a fork rarely has visitors of its own and costs the same four requests a day. Archived repositories are always tracked: people still visit them.
+
+> **Remote mode:** these two keys are read by the workflow, which runs a pinned version of this plugin. They take effect there only once the workflow runs a `collect-*` tag that knows them; an older one reports an unknown key and collects everything. `:GithubStats setup` moves the pin. See [Pinned code](../FEATURES/REMOTE.md#pinned-code).
 
 #### `background.enabled`
 **Type:** `boolean`
