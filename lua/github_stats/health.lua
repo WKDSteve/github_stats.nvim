@@ -195,6 +195,15 @@ local function check_digest()
     health.ok(str_format("root.json in place (%d repositories with a digest)", n))
   end
 
+  local ok_export, export = pcall(require("github_stats.traffic_export").build)
+  if not ok_export then
+    health.warn("The export for other programs cannot be built", { "Run :GithubStats digest" })
+  elseif #export.repos == 0 then
+    health.info("Export for other programs: no repository is confirmed public yet (data/repos.json), so it lists none")
+  else
+    health.ok(str_format("Export for other programs: %d public repositories, %d left out", #export.repos, export.excluded))
+  end
+
   local ok_stale, stale, repo = pcall(digest.stale)
   if not ok_stale then
     health.warn(str_format("Could not compare the digest with the history: %s", tostring(stale)))

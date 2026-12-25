@@ -477,6 +477,21 @@ describe("background in remote mode", function()
     assert.same({ "acme/from-workflow" }, tracked)
   end)
 
+  it("renews the export also when it does not pull: public runs out by time", function()
+    local real, writes = package.loaded["github_stats.traffic_export"], 0
+    package.loaded["github_stats.traffic_export"] = {
+      write_later = function()
+        writes = writes + 1
+      end,
+    }
+    due = false
+    local first = captured()
+    first()
+    package.loaded["github_stats.traffic_export"] = real
+    assert.equals(0, syncs)
+    assert.equals(1, writes)
+  end)
+
   it("does not pull on start when the last sync is younger than sync_on_start", function()
     due = false
     local first = captured()

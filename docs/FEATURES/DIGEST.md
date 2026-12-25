@@ -13,6 +13,8 @@ today excluded as incomplete, the retention archive, the trend windows) and
 repository, and this page is its contract: what the files are, where they are,
 how a reader finds them, and what they do not say.
 
+One file with all public repositories is the [traffic export](TRAFFIC-EXPORT.md).
+
 Nothing in the digest is fetched from GitHub. It is derived from the history
 the plugin already holds, and rebuilt from it at any time.
 
@@ -31,6 +33,7 @@ the plugin already holds, and rebuilt from it at any time.
 ```
 <default>/github_stats.nvim/root.json            the pointer, always here
 <digest_dir>/digest/<owner_repo>.json            one file per repository
+<digest_dir>/export/github-traffic.json          all public repositories, see TRAFFIC-EXPORT.md
 <default>/github_stats.nvim/stale-memo.json      private to the plugin, not part of this contract
 ```
 

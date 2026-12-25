@@ -1,0 +1,122 @@
+{
+  "schema": "github-traffic/1",
+  "plugin": "github_stats.nvim",
+  "kind": "fleet",
+  "form": "export",
+  "generated_at": "2026-12-25T06:00:00Z",
+  "valid_until": "2026-12-28T05:00:00Z",
+  "capabilities": [
+    "referrers_first_seen"
+  ],
+  "excluded": 1,
+  "notes": {
+    "clones": "may_include_ci",
+    "uniques": "sum_of_days"
+  },
+  "repos": [
+    {
+      "repo": "example/demo-app",
+      "archived": false,
+      "fork": false,
+      "stars": 12,
+      "stars_at": "2026-12-25T05:00:00Z",
+      "fetched": "2026-12-25T04:23:00Z",
+      "span": {
+        "from": "2026-10-01",
+        "to": "2026-12-24"
+      },
+      "views": {
+        "d7": {
+          "count": 42,
+          "uniques": 42
+        },
+        "d30": {
+          "count": 126,
+          "uniques": 84
+        },
+        "d90": {
+          "count": 210,
+          "uniques": 126
+        },
+        "trend": 12.5
+      },
+      "clones": {
+        "d7": {
+          "count": 100,
+          "uniques": 100
+        },
+        "d30": {
+          "count": 300,
+          "uniques": 200
+        },
+        "d90": {
+          "count": 500,
+          "uniques": 300
+        }
+      },
+      "referrers": [
+        {
+          "referrer": "example.org",
+          "count": 9,
+          "uniques": 5,
+          "first_seen": "2026-12-20",
+          "new": true
+        },
+        {
+          "referrer": "old.example",
+          "count": 3,
+          "uniques": 1
+        }
+      ],
+      "paths": [
+        {
+          "path": "/example/demo-app",
+          "title": "demo-app",
+          "count": 30,
+          "uniques": 12
+        }
+      ]
+    },
+    {
+      "repo": "example/quiet",
+      "archived": true,
+      "fork": false,
+      "stars": null,
+      "stars_at": null,
+      "fetched": "2026-12-25T04:23:00Z",
+      "span": {
+        "from": "2026-10-01",
+        "to": "2026-12-24"
+      },
+      "views": {
+        "d7": {
+          "count": 2,
+          "uniques": 2
+        },
+        "d30": {
+          "count": 6,
+          "uniques": 4
+        },
+        "d90": {
+          "count": 10,
+          "uniques": 6
+        }
+      },
+      "clones": {
+        "d7": {
+          "count": 100,
+          "uniques": 100
+        },
+        "d30": {
+          "count": 300,
+          "uniques": 200
+        },
+        "d90": {
+          "count": 500,
+          "uniques": 300
+        }
+      },
+      "referrers": []
+    }
+  ]
+}

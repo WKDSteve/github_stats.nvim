@@ -839,6 +839,7 @@ None.
 ```
 
 ### Related:
+- Also writes the [traffic export](FEATURES/TRAFFIC-EXPORT.md): all public repositories in one file
 - See [Digest](FEATURES/DIGEST.md) for the file contract, where it lives and how a reader finds it
 - `opts.digest_dir` and `opts.digest_daily_days` in the [Configuration Guide](configurations/INTRO.md)
 

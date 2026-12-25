@@ -1322,6 +1322,10 @@ Contents:~
 
 Never contained: the token, any path of yours.
 
+All public repositories in one file, with their stars, are in
+`<digest_dir>/export/github-traffic.json` (`github-traffic/1`). A repository
+GitHub did not confirm as public within 72 hours is only counted, not named.
+
 Reading it from Lua:~
 >lua
     -- Probe this module, not require("github_stats"): the top-level module
