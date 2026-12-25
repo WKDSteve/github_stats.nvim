@@ -176,23 +176,31 @@ function M.write_metric(repo, metric, data)
 end
 
 ---@internal
----List, read and sort the files of one metric directory.
+---List, read and sort the files of one metric directory, together with those of the folders the repository's history
+---began in under an earlier name (`github_stats.repo_manifest`). Those are only ever read here: whoever writes, archives
+---or deletes works on `dir` alone.
 ---@param dir string Metric directory
+---@param before string[] Metric directories of the earlier names
 ---@param between_files fun() Called before each file
 ---@return GHStats.StoredMetricData[] results
 ---@return string? err
 ---@return boolean complete # The directory was read without a dropped file (what may be cached)
-local function read_dir(dir, between_files)
-  -- Check if directory exists
-  local stat = loop.fs_stat(dir)
-  if not stat or stat.type ~= "directory" then
-    return {}, nil, false
-  end
-
-  -- Scan directory
-  local scan_ok, files = pcall(fn.readdir, dir)
-  if not scan_ok then
-    return {}, str_format("Failed to read directory: %s", files), false
+local function read_dir(dir, before, between_files)
+  local paths, level = {}, {}
+  for i, d in ipairs(vim.list_extend({ dir }, before)) do
+    local stat = loop.fs_stat(d)
+    if stat and stat.type == "directory" then
+      local scan_ok, names = pcall(fn.readdir, d)
+      if not scan_ok then
+        return {}, str_format("Failed to read directory: %s", names), false
+      end
+      for _, name in ipairs(names) do
+        paths[#paths + 1] = fs.joinpath(d, name)
+        level[#paths] = i - 1
+      end
+    elseif i == 1 and #before == 0 then
+      return {}, nil, false
+    end
   end
 
   -- Read and parse each file. A file that fails to read/decode is dropped
@@ -205,16 +213,21 @@ local function read_dir(dir, between_files)
   local json = require("lib.nvim.fs.json")
   local results = {}
   local unreadable = {}
-  for _, file in ipairs(files) do
+  for i, filepath in ipairs(paths) do
+    local file = fs.basename(filepath)
     if file:match("%.json$") and not file:match("%.tmp$") then
       between_files()
-      local filepath = fs.joinpath(dir, file)
       local parsed, read_err = json.read(filepath)
       if type(parsed) == "table" then
         -- The archive counts as older than every fetch: the newest record wins per day, and one written before this
         -- rule is stamped with its creation time, which would hide a finished day in a fetch file synced in later.
         if file == "_archive.json" then
           parsed.timestamp = "1970-01-01T00:00:00Z"
+        end
+        -- Every record of an earlier name counts as older than any own one, the own archive included: nothing below that
+        -- name is ever tidied up, and an unfinished day in a fetch file there would hide the finished one for good.
+        if level[i] > 0 and type(parsed.timestamp) == "string" then
+          parsed.timestamp = ("0"):rep(level[i]) .. parsed.timestamp
         end
         table.insert(results, parsed)
       else
@@ -267,9 +280,17 @@ function M.read_metric_history(repo, metric)
     return vim.list_slice(cached), nil
   end
 
+  local before = {}
+  local ok_names, names = pcall(function()
+    return require("github_stats.repo_manifest").previous_names(repo)
+  end)
+  for _, name in ipairs(ok_names and names or {}) do
+    before[#before + 1] = get_metric_dir(name, metric)
+  end
+
   local token = {}
   reading[dir] = token
-  local results, err, complete = read_dir(dir, slice.checkpoint)
+  local results, err, complete = read_dir(dir, before, slice.checkpoint)
   if reading[dir] ~= token then
     -- Another caller read the directory while this read had stopped, and nothing changed since.
     if history_cache[dir] then
@@ -277,7 +298,7 @@ function M.read_metric_history(repo, metric)
     end
     -- Or it changed: what was collected may lack a new file or name a deleted one. Once more, in one go; the
     -- files are in the system's cache by now.
-    results, err, complete = read_dir(dir, function() end)
+    results, err, complete = read_dir(dir, before, function() end)
   end
   reading[dir] = nil
   if complete then
