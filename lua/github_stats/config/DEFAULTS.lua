@@ -92,7 +92,6 @@ local DEFAULT_CONFIG = {
     header_width = 72,
     sparkline_width = 24,
     render_debounce_ms = 50,
-    theme = "default",
     -- Right-click context menu (entries provided by
     -- github_stats.integrations.menu). This only controls whether the trigger
     -- and entries are offered at all.

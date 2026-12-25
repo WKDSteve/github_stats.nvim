@@ -260,6 +260,53 @@ digest_daily_days       Days of daily values each digest keeps per metric.
                         Type: integer
                         Default: 400
 
+storage                 Where the history lives, see
+                        |github_stats-remote-mode|.
+                        Type: "remote" | "local" | table
+                        Default: "remote"
+
+notify_fetch            Say so when a manual fetch is skipped because the
+                        fetch interval has not elapsed.
+                        Type: boolean
+                        Default: true
+
+background.initial_delay_ms
+                        Delay before the first background cycle.
+                        Type: integer
+                        Default: 1000
+
+api_timeout_ms          Timeout of one GitHub API request.
+                        Type: integer
+                        Default: 15000
+
+api_max_response_bytes  Byte cap for one API response.
+                        Type: integer
+                        Default: 5242880 (5 MiB)
+
+max_parallel_fetches    Repositories a fetch keeps in flight at once.
+                        Type: integer
+                        Default: 4
+
+max_user_repo_pages     Pages (100 repositories each) followed when listing
+                        a watched user's repositories.
+                        Type: integer
+                        Default: 30
+
+retention.enabled       Archive old clones/views days and prune old
+                        referrers/paths snapshots (|:GithubStats-compact|).
+                        Type: boolean
+                        Default: true
+
+retention.cutoff_days   Age after which a day is folded into the archive
+                        (floor 14).
+                        Type: integer
+                        Default: 15
+
+retention.prune_days    Age after which referrers/paths snapshots are
+                        deleted; the newest one is kept.
+                        Type: integer
+                        Default: 15
+
 Custom Storage Paths Example:~
 >lua
     require("github_stats").setup({
@@ -372,6 +419,9 @@ the dashboard subcommand.
         No end_date   → Today's date
         Plugin notifies about applied defaults
 
+    {start_date} may also be a preset name (|github_stats-date-presets|),
+    which sets both ends.
+
     Autocompletion: Repository names, metrics
 
     Examples:~
@@ -428,8 +478,11 @@ the dashboard subcommand.
 
     Parameters:~
         {repo}        Repository in "owner/repo" format
-        {metric}      "clones", "views", or "both" (comparison)
-        [start_date]  Optional start (ISO: YYYY-MM-DD)
+        {metric}      "clones", "views", or "both" (total vs unique
+                      comparison of the clones)
+        [start_date]  Optional start (ISO: YYYY-MM-DD), or, without an end
+                      date, a range: "30d", "8w", "6m", "1y", "all",
+                      "since:YYYY-MM-DD" or a preset name
         [end_date]    Optional end (ISO: YYYY-MM-DD, default: today)
 
     Smart Defaults:~
@@ -612,6 +665,10 @@ Key Bindings:~
 Navigation:~
   j, <Down>       Navigate to next repository
   k, <Up>         Navigate to previous repository
+  <C-d>, <C-u>    Scroll down/up by 10 lines (or by the count)
+  <C-f>, <C-b>    Scroll a full page down/up
+  gg, G           First/last repository (with a count: that repository)
+  <RightMouse>    Context menu with the actions of these keys
   <Enter>         Show detailed statistics for selected repository
 
 Actions:~
@@ -633,7 +690,8 @@ Other:~
 Configuration:~
 
 dashboard.enabled               (boolean)
-    Enable dashboard functionality.
+    Gates dashboard.auto_open and the dashboard section of the health
+    check. |:GithubStats-dashboard| opens the dashboard either way.
     Default: true
 
 dashboard.auto_open             (boolean)
@@ -664,8 +722,25 @@ dashboard.time_range            (string)
     |github_stats-time-range-expressions|.
     Default: "30d"
 
+dashboard.header_width          (integer)
+    Width of the content between the header box's borders.
+    Default: 72
+
+dashboard.sparkline_width       (integer)
+    Characters of the daily sparkline in each entry.
+    Default: 24
+
+dashboard.render_debounce_ms    (integer)
+    Delay that collects rapid re-renders into one.
+    Default: 50
+
+dashboard.menu.enable           (boolean)
+    Offer the right-click context menu.
+    Default: true
+
+                                  *github_stats-dashboard-keybindings*
 dashboard.keybindings           (table)
-    Customize keybindings. See |github_stats-dashboard-keybindings|
+    The configurable keys, as in the example below; "" disables one.
 
 Example Configuration:~
 >lua
@@ -972,26 +1047,17 @@ Built-in Presets:~
 
 Where presets resolve:~
 
-Completion offers preset names in more slots than the code resolves them
-in. Resolution happens only in analytics.parse_time_range, and only these
-reach it:
+    Dashboard T prompt          every preset name
+    :GithubStats chart, arg 3   every preset name (when no end date follows)
+    :GithubStats show, arg 3    every preset name (it sets both ends)
+    :GithubStats diff           never - its periods are YYYY-MM or YYYY
 
-    Dashboard T prompt          always
-    :GithubStats chart, arg 3   only if the name contains "last" or looks
-                                like Nd (chart.lua routes those to
-                                time_range)
-    :GithubStats show           never - the argument becomes start_date,
-                                which accepts YYYY-MM-DD only
-    :GithubStats diff           never - parse_period accepts YYYY-MM or
-                                YYYY only (completion offers just those)
-
-Where a name is not resolved it fails to parse as a date and becomes NO
-filter, silently reporting the full stored history.
+A name that is none of these is rejected with an error.
 
 Usage with Commands:~
 >
-    :GithubStats chart username/repo clones last_month
-    :GithubStats show username/repo clones 2025-12-01   " ISO dates here
+    :GithubStats chart username/repo clones this_month
+    :GithubStats show username/repo clones last_week
 
 
 Custom Presets:~
@@ -1030,8 +1096,8 @@ Example Configuration:~
 
 Using Custom Presets:~
 >
-    :GithubStats chart username/repo clones last_fiscal_year
-    " fiscal_year / current_sprint resolve only at the dashboard T prompt
+    :GithubStats chart username/repo clones fiscal_year
+    :GithubStats show username/repo clones current_sprint
 
 
 Configuration Options:~
@@ -1056,12 +1122,11 @@ Preset Function Requirements:~
 
 Autocompletion:~
 
-Tab-completion shows all available presets when entering date parameters,
-including in the slots that do not resolve them (see above)
-in commands that support date ranges:
+Tab-completion shows all available presets at the date arguments of:
   • |:GithubStats-show|
   • |:GithubStats-chart|
-  • |:GithubStats-diff|
+
+|:GithubStats-diff| completes YYYY-MM and YYYY periods instead.
 
 Example:~
 >
@@ -1212,7 +1277,8 @@ Storage Management:~
   • JSON-based (~2KB per data point)
   • Atomic writes (temp + rename)
   • Automatic directory creation
-  • No automatic cleanup (manual when needed)
+  • Automatic cleanup after a fetch, at most once per 24h (retention.*,
+    |:GithubStats-compact|)
 
 ==============================================================================
 DIGEST                                                  *github_stats-digest*

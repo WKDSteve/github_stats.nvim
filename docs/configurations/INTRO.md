@@ -204,6 +204,19 @@ fetch_interval_hours = 168  -- Weekly
 before the *first* cycle — it keeps the fetch out of startup. Raise it if
 your startup is heavy enough that one second still lands inside it.
 
+#### `api_timeout_ms` and `api_max_response_bytes`
+
+**Default:** `15000` and `5242880` (5 MiB)
+
+Timeout of one GitHub API request in milliseconds, and the byte cap for one
+response.
+
+#### `background.initial_delay_ms`
+
+**Default:** `1000`
+
+Delay before the first background cycle, to keep it out of startup.
+
 #### `max_parallel_fetches`
 **Type:** `number`
 **Default:** `4`

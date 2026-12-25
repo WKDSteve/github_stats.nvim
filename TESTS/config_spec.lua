@@ -20,6 +20,27 @@ describe("config", function()
     vim.fn.delete(tmp_dir, "rf")
   end)
 
+  describe("retired dashboard.theme", function()
+    it("is dropped without an issue, from config.json and from setup()", function()
+      vim.fn.mkdir(tmp_dir, "p")
+      vim.fn.writefile({ '{ "dashboard": { "theme": "default" } }' }, tmp_dir .. "/config.json")
+      local opts = { config_dir = tmp_dir, dashboard = { theme = "compact", sort_by = "views" } }
+
+      local ok, err = config.init(opts)
+
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_true(ok, err)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_nil(config.get().dashboard.theme)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.equals("views", config.get().dashboard.sort_by)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same({}, config.issues())
+      ---@diagnostic disable-next-line: undefined-field
+      assert.equals("compact", opts.dashboard.theme, "the caller's table is left alone")
+    end)
+  end)
+
   describe("custom config_dir", function()
     it("creates and reads config.json inside the custom dir, not the hardcoded default", function()
       local ok, err = config.init({ config_dir = tmp_dir })

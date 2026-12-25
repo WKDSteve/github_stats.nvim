@@ -7,9 +7,10 @@
 Two interchangeable configuration methods with a fixed precedence:
 `setup({ ... })` opts (highest) over a `config.json` in `config_dir`
 (created with defaults on first run if neither is supplied) over
-`config/DEFAULTS.lua`'s built-in defaults. The merge is a
-`vim.tbl_deep_extend("force", ...)`, so a partial `setup()` table overrides
-only the keys it names.
+`config/DEFAULTS.lua`'s built-in defaults. The merge is done by
+`lib.lua.config`, so a partial `setup()` table overrides only the keys it
+names (a list is replaced as a whole). A key nobody knows or a value of the
+wrong type is reported and left out, so the default applies.
 
 The precedence is deliberately "explicit code beats generated file": the
 plugin writes a `config.json` on first run, so a file always exists, and the

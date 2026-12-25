@@ -53,7 +53,6 @@
 ---@field header_width? integer Content width between the header box's borders (default 72)
 ---@field sparkline_width? integer Width of a row's daily-breakdown sparkline, in characters (default 24)
 ---@field render_debounce_ms? integer Minimum time between dashboard renders in ms (default 50)
----@field theme? "default"|"minimal"|"compact" Display theme (reserved for future)
 ---@field menu? GHStats.DashboardMenuConfig Right-click context menu (`ui.contextmenu`)
 ---@field keybindings? GHStats.DashboardKeybindings Customizable keybindings
 

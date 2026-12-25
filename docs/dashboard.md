@@ -365,7 +365,9 @@ require("github_stats").setup({
     sort_by = "clones",   -- applied when the dashboard opens
     trend_window_days = 7,  -- trend = last N days vs the N before
     time_range = "30d",   -- "7d"/"30d"/"90d"/"max"/"all" or any T-prompt expression
-    theme = "default", -- Reserved for future use
+    header_width = 72,    -- content width between the header box's borders
+    sparkline_width = 24, -- characters of each entry's daily sparkline
+    render_debounce_ms = 50,
     menu = {
       enable = true, -- right-click context menu (`ui.contextmenu`)
     },

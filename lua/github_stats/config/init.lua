@@ -114,6 +114,20 @@ local function ensure_config_exists()
 end
 
 ---@internal
+---`opts` without the retired `dashboard.theme`: it never had an effect, and every config.json the plugin wrote
+---carries it, so it is dropped without a word instead of being reported as an unknown key. `opts` is not changed.
+---@param opts table
+---@return table
+local function without_retired(opts)
+  if type(opts.dashboard) ~= "table" or opts.dashboard.theme == nil then
+    return opts
+  end
+  local dashboard = vim.tbl_extend("force", {}, opts.dashboard)
+  dashboard.theme = nil
+  return vim.tbl_extend("force", opts, { dashboard = dashboard })
+end
+
+---@internal
 ---Read config.json into the `"file"` layer.
 ---@return boolean, string? # Success flag, error message
 local function load_config_file()
@@ -121,7 +135,7 @@ local function load_config_file()
   if type(parsed) ~= "table" then
     return false, str_format("Failed to load config.json: %s", err or "not an object")
   end
-  store.layer("file", parsed)
+  store.layer("file", without_retired(parsed))
   return true, nil
 end
 
@@ -170,7 +184,7 @@ function M.init(opts, dir_resolved)
       setup_opts[key] = value
     end
   end
-  store.setup(next(setup_opts) ~= nil and setup_opts or nil)
+  store.setup(next(setup_opts) ~= nil and without_retired(setup_opts) or nil)
   config = store.get()
   return true, nil
 end
