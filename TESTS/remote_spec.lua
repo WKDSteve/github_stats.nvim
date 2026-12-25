@@ -928,7 +928,7 @@ describe("remote", function()
       -- pinned, not main: the code that runs with the secret is a tag (and so is the action)
       assert.truthy(workflow:find('PLUGIN_REF: "' .. remote.COLLECT_REF .. '"', 1, true))
       assert.truthy(workflow:find('LIB_REF: "' .. remote.COLLECT_REF .. '"', 1, true))
-      assert.truthy(workflow:find("rhysd/action-setup-vim@v1.6.1", 1, true))
+      assert.truthy(workflow:find("rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1", 1, true))
       assert.equals(remote.COLLECT_REF, remote.workflow_ref({ dir = dir }))
     end)
 
