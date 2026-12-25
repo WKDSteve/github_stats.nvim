@@ -28,8 +28,8 @@ documented as part of the features they affect in
 - **`watch_exclude` and `watch_forks`** leave repositories found through `watch_users` out, by name or pattern, and all
   forks. Neither applies to `repos`; without the keys nothing changes. The setup guide starts a new data repository
   without forks. In remote mode they take effect once the workflow runs a `collect-*` tag that knows them.
-- **`data/repos.json`**: the collector writes down which repositories it found, which GitHub calls public and which were
-  renamed. Remote mode now shows the repositories `watch_users` found (only the ones in `repos` before), and a renamed
+- **`data/repos.json`**: the collector writes down which repositories it found, which GitHub calls public, their stars and
+  which were renamed. Remote mode now shows the repositories `watch_users` found (only the ones in `repos` before), and a renamed
   repository goes on with the history of its old name. A private repository is never named in the file.
 
 ### Removed

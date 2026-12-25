@@ -117,6 +117,30 @@ describe("repo_manifest", function()
     end)
   end)
 
+  describe("stars", function()
+    local function stars()
+      local entry = manifest.read()["acme/app"]
+      return entry.stars, entry.public_at
+    end
+
+    it("are kept with the time of the answer; an answer without them is unknown, not 0", function()
+      assert(manifest.record(listing({ repo("acme/app", 2, { stars = 0 }) }), NOW))
+      assert.same({ 0, NOW }, { stars() })
+      assert(manifest.record(listing({ repo("acme/app", 2) }), NOW + 60))
+      assert.is_nil((stars()))
+      assert(manifest.record(listing({ repo("acme/app", 2, { stars = -1 }) }), NOW + 120))
+      assert.is_nil((stars()))
+    end)
+
+    it("alone do not rewrite the file more than once a day, and never get a time they were not true at", function()
+      assert(manifest.record(listing({ repo("acme/app", 2, { stars = 5 }) }), NOW))
+      assert(manifest.record(listing({ repo("acme/app", 2, { stars = 6 }) }), NOW + 3600))
+      assert.same({ 5, NOW }, { stars() })
+      assert(manifest.record(listing({ repo("acme/app", 2, { stars = 7 }) }), NOW + 21 * 3600))
+      assert.same({ 7, NOW + 21 * 3600 }, { stars() })
+    end)
+  end)
+
   describe("is_public", function()
     it("is true only for a fresh answer", function()
       assert(manifest.record(listing({ repo("acme/one", 1) }), NOW))
