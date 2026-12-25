@@ -17,7 +17,7 @@ read more. How to use the commands is in [commands.md](commands.md).
 | **14-day window** | GitHub keeps traffic for fourteen days only. A day nobody collects is lost, which is why this plugin keeps a history. | [REMOTE.md](FEATURES/REMOTE.md) |
 | **Count, uniques** | All events, and GitHub's unique figure per day. A total of uniques adds up the days; it is not the number of different visitors. | [DIGEST.md](FEATURES/DIGEST.md#digestowner_repojson) |
 | **Referrers, paths** | Where visitors came from, and which pages they opened. Only the newest snapshot is read. | [commands.md](commands.md#githubstats-referrers) |
-| **Tracked repository** | A repository that is collected: listed in `repos`, or found as a public repository of a user in `watch_users`. | [FETCHING.md](FEATURES/FETCHING.md#auto-discovery-via-watch_users) |
+| **Tracked repository** | A repository that is collected: listed in `repos`, or found as a public repository of a user in `watch_users` and not left out by `watch_exclude`/`watch_forks`. | [FETCHING.md](FEATURES/FETCHING.md#auto-discovery-via-watch_users) |
 | **Token** | What GitHub asks for before it shows traffic. It needs access to the repository; on this machine it is read from `GITHUB_TOKEN` by default. | [PREPARATION.md](configurations/PREPARATION.md) |
 
 ## Where the history lives

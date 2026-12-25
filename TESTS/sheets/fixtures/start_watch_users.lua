@@ -10,6 +10,8 @@ require("github_stats").setup({
   config_dir = _G.dir,
   repos = {},
   watch_users = { "octo" },
+  watch_exclude = { "left-*" },
+  watch_forks = false,
   token_source = "file",
   token_file = _G.token_file,
   background = { initial_delay_ms = 0 },

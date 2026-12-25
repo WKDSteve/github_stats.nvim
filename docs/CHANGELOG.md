@@ -24,6 +24,11 @@ dashboard bang, `dashboard.close()` crash, `setup(opts)` forwarding — are
 documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
+### Added
+- **`watch_exclude` and `watch_forks`** leave repositories found through `watch_users` out, by name or pattern, and all
+  forks. Neither applies to `repos`; without the keys nothing changes. The setup guide starts a new data repository
+  without forks. In remote mode they take effect once the workflow runs a `collect-*` tag that knows them.
+
 ### Removed
 - **`dashboard.theme`**: it was reserved and never had an effect. A `setup()` or `config.json` that still carries it is
   accepted, the value is dropped without a message.

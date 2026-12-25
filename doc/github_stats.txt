@@ -189,6 +189,18 @@ watch_users             GitHub usernames whose public repos are
                         Type: string[]
                         Default: {}
 
+watch_exclude           Repositories found through watch_users that are
+                        not tracked: "owner/name" or a name alone, "*"
+                        for any run of characters. Never applies to repos.
+                        Type: string[]
+                        Default: unset
+
+watch_forks             Whether forks found through watch_users are
+                        tracked. Never applies to repos. The setup guide
+                        writes false for a new data repository.
+                        Type: boolean
+                        Default: unset (true)
+
 background.enabled      Master switch for the silent background
                         fetch/discovery cycle. When false, only manual
                         :GithubStats fetch ever fetches data.
@@ -334,7 +346,9 @@ Track every public repo of a GitHub user with one line:
 
 watch_users is re-resolved every background cycle (new repos show up
 automatically) and is additive to repos. Repos you lack push access to
-simply never populate data, silently.
+simply never populate data, silently. watch_exclude leaves some of them
+out, watch_forks = false all forks. In remote mode the workflow reads both
+keys: they take effect once it runs a collect-* tag that knows them.
 
 Disable background fetching entirely:
 >lua

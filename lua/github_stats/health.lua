@@ -426,6 +426,12 @@ function M.check()
 
     if cfg and cfg.watch_users and #cfg.watch_users > 0 then
       health.ok(str_format("Auto-discovering repos for: %s", table.concat(cfg.watch_users, ", ")))
+      if cfg.watch_forks == false then
+        health.info("Forks among them are not tracked (watch_forks = false)")
+      end
+      if type(cfg.watch_exclude) == "table" and #cfg.watch_exclude > 0 then
+        health.info(str_format("Not tracked among them (watch_exclude): %s", table.concat(cfg.watch_exclude, ", ")))
+      end
     else
       health.info("No watch_users configured - only explicitly listed repos are tracked")
     end

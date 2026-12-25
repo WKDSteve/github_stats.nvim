@@ -188,7 +188,7 @@ end
 ---@return table|nil config values for the fresh config.json; nil when the user left the guide
 local function choose_tracked(login)
   local choices = {
-    ("All public repositories of %s (watch_users)"):format(login),
+    ("All public repositories of %s, without forks (watch_users)"):format(login),
     "A list I type (owner/name, comma-separated)",
     "None yet: I edit config.json later",
   }
@@ -197,7 +197,9 @@ local function choose_tracked(login)
     return nil
   end
   if idx == 1 then
-    return { watch_users = { login } }
+    -- A fork rarely has visitors of its own and costs the same four requests a day. Only a new configuration says so:
+    -- without the key forks are tracked, as before it existed.
+    return { watch_users = { login }, watch_forks = false }
   end
   if idx == 3 then
     return {}
