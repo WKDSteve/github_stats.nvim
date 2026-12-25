@@ -44,18 +44,58 @@ function M.default_dir()
   return vim.fn.stdpath("data") .. "/github_stats.nvim-vault"
 end
 
----@return GHStats.StorageState
-function M.read_state()
-  local parsed = require("lib.nvim.fs.json").read(M.state_file())
-  return type(parsed) == "table" and parsed or {}
+---The state file as it is now.
+---@return GHStats.StorageState state empty when there is none, or none that can be used
+---@return string|nil broken the bytes of a file that is no state
+---@return string|nil err why a file that is there could not be read
+local function load_state()
+  local path = M.state_file()
+  local text, err = require("lib.nvim.fs.read")(path)
+  if not text then
+    local _, _, code = (vim.uv or vim.loop).fs_lstat(path)
+    if code == "ENOENT" or code == "ENOTDIR" then
+      return {}
+    end
+    return {}, nil, tostring(err)
+  end
+  if text == "" then
+    return {}
+  end
+  local doc = require("lib.nvim.json").decode((require("lib.lua.strings.core").strip_bom(text)))
+  if type(doc) ~= "table" or require("lib.lua.null").is_null(doc) or doc[1] ~= nil then
+    return {}, text
+  end
+  return doc
 end
 
----Merge `patch` into the state file (a `false` value removes a key).
+---@return GHStats.StorageState
+function M.read_state()
+  return (load_state())
+end
+
+---Merge `patch` into the state file (a `false` value removes a key). A broken file is copied beside itself first
+---(`lib.nvim.fs.quarantine`); one that cannot be read or copied is not written over.
 ---@param patch GHStats.StorageState|table
 ---@return boolean ok
 ---@return string|nil err
+---@return string|nil backup the file that holds the bytes of a broken one
 function M.write_state(patch)
-  local state = M.read_state()
+  local state, broken, read_err = load_state()
+  if read_err then
+    return false, ("%s cannot be read and is left as it is: %s"):format(M.state_file(), read_err)
+  end
+  local backup
+  if broken then
+    local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
+    if not found then
+      return false, M.state_file() .. " is broken, and lib.nvim.fs.quarantine is missing, update lib.nvim"
+    end
+    local kept, kept_err
+    backup, kept, kept_err = quarantine(M.state_file(), broken)
+    if not kept then
+      return false, ("%s is broken and could not be copied: %s"):format(M.state_file(), tostring(kept_err))
+    end
+  end
   for key, value in pairs(patch) do
     if value == false and key ~= "deferred" then
       state[key] = nil
@@ -64,7 +104,8 @@ function M.write_state(patch)
     end
   end
   vim.fn.mkdir(vim.fs.dirname(M.state_file()), "p")
-  return require("lib.nvim.fs.json").write(M.state_file(), state)
+  local ok, err = require("lib.nvim.fs.json").write(M.state_file(), state)
+  return ok, err, backup
 end
 
 ---@param repo any

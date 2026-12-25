@@ -54,6 +54,10 @@ The mode is decided in this order, first match wins:
 3. The guide's answer on this machine (`stdpath("data")/github_stats.nvim-remote.json`).
 4. Remote.
 
+A broken file of the guide counts as no answer. The guide copies it to
+`github_stats.nvim-remote.json.corrupt` (then `.corrupt.2`, ...) before it writes a
+new one; a file it cannot read or copy is left as it is, and the guide says so.
+
 ## The setup guide
 
 `:GithubStats setup`. Each step checks first whether it is already done, so running
