@@ -1,0 +1,17 @@
+{
+  "schema": "github-traffic/1",
+  "plugin": "github_stats.nvim",
+  "kind": "fleet",
+  "form": "export",
+  "generated_at": "2026-12-25T06:00:00Z",
+  "valid_until": "2026-12-28T06:00:00Z",
+  "capabilities": [
+    "referrers_first_seen"
+  ],
+  "excluded": 2,
+  "notes": {
+    "clones": "may_include_ci",
+    "uniques": "sum_of_days"
+  },
+  "repos": []
+}

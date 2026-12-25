@@ -1,0 +1,60 @@
+{
+  "schema": "github-traffic/1",
+  "plugin": "github_stats.nvim",
+  "kind": "fleet",
+  "form": "export",
+  "generated_at": "2026-12-01T06:00:00Z",
+  "valid_until": "2026-12-04T06:00:00Z",
+  "capabilities": [
+    "referrers_first_seen"
+  ],
+  "excluded": 0,
+  "notes": {
+    "clones": "may_include_ci",
+    "uniques": "sum_of_days"
+  },
+  "repos": [
+    {
+      "repo": "example-owner/no-longer-shown",
+      "archived": false,
+      "fork": false,
+      "stars": 5,
+      "stars_at": "2026-12-01T06:00:00Z",
+      "fetched": "2026-12-01T04:23:00Z",
+      "span": {
+        "from": "2026-10-01",
+        "to": "2026-11-30"
+      },
+      "views": {
+        "d7": {
+          "count": 8,
+          "uniques": 8
+        },
+        "d30": {
+          "count": 24,
+          "uniques": 16
+        },
+        "d90": {
+          "count": 40,
+          "uniques": 24
+        }
+      },
+      "clones": {
+        "d7": {
+          "count": 100,
+          "uniques": 100
+        },
+        "d30": {
+          "count": 300,
+          "uniques": 200
+        },
+        "d90": {
+          "count": 500,
+          "uniques": 300
+        }
+      },
+      "referrers": [],
+      "paths": []
+    }
+  ]
+}

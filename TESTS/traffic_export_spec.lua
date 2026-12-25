@@ -1,7 +1,7 @@
 ---@diagnostic disable: undefined-global, undefined-field, need-check-nil
 -- Specs for github_stats.traffic_export (`github-traffic/1`): only what GitHub calls public right now gets into the
--- file. Repositories, numbers and the token are made up. TESTS/golden/github-traffic-1 is a document readers can test
--- against; it is compared here value by value.
+-- file. Repositories, numbers and the token are made up. The documents in
+-- schemas/github-traffic/1/examples are compared here value by value.
 
 local ROOT = vim.fn.getcwd()
 local NOW = 1798178400 -- 2026-12-25T06:00:00Z
@@ -82,65 +82,6 @@ describe("traffic_export", function()
       fd:close()
     end
     return text
-  end
-
-  ---The checks of JSON Schema that github-traffic/1 uses.
-  local function violations(schema, value, root, at, out)
-    out, at, root = out or {}, at or "$", root or schema
-    if schema["$ref"] then
-      violations(root["$defs"][schema["$ref"]:match("[^/]+$")], value, root, at, out)
-    end
-    local function bad(what)
-      out[#out + 1] = at .. ": " .. what
-    end
-    if schema.const ~= nil and value ~= schema.const then
-      bad("not " .. tostring(schema.const))
-    end
-    local kind = schema.type
-    if type(kind) == "table" then
-      if value == vim.NIL and vim.tbl_contains(kind, "null") then
-        return out
-      end
-      kind = kind[1]
-    end
-    if kind == "object" then
-      if type(value) ~= "table" or (next(value) ~= nil and vim.islist(value)) then
-        bad("no object")
-        return out
-      end
-      for _, key in ipairs(schema.required or {}) do
-        if value[key] == nil then
-          bad("lacks " .. key)
-        end
-      end
-      for key, item in pairs(value) do
-        local sub = schema.properties[key]
-        if sub then
-          violations(sub, item, root, at .. "." .. key, out)
-        elseif schema.additionalProperties == false then
-          bad("unknown " .. key)
-        end
-      end
-    elseif kind == "array" then
-      if type(value) ~= "table" or not vim.islist(value) then
-        bad("no array")
-        return out
-      end
-      for i, item in ipairs(value) do
-        violations(schema.items, item, root, at .. "[" .. i .. "]", out)
-      end
-    elseif kind == "string" then
-      if type(value) ~= "string" or (schema.pattern and vim.fn.match(value, "\\v\\C" .. schema.pattern) < 0) then
-        bad("no string, or not " .. tostring(schema.pattern))
-      end
-    elseif kind == "integer" or kind == "number" then
-      if type(value) ~= "number" or (kind == "integer" and value % 1 ~= 0) or (schema.minimum and value < schema.minimum) then
-        bad("no " .. kind)
-      end
-    elseif kind == "boolean" and type(value) ~= "boolean" then
-      bad("no boolean")
-    end
-    return out
   end
 
   describe("who is in it", function()
@@ -278,46 +219,91 @@ describe("traffic_export", function()
     assert.is_nil(repo.views.trend)
   end)
 
-  it("is the golden document, which the schema accepts", function()
-    reload({ "example/quiet", "example/demo-app", "example/hidden" })
-    write_digest("example/quiet", 2, { referrers = {} })
-    local views = windows(42)
-    views.trend = 12.5
-    write_digest("example/demo-app", 42, {
-      views = views,
-      referrers = { { referrer = "example.org", count = 9, uniques = 5 }, { referrer = "old.example", count = 3, uniques = 1 } },
-      paths = { { path = "/example/demo-app", title = "demo-app", count = 30, uniques = 12 } },
-    })
-    write_digest("example/hidden", 9)
-    write_manifest({
-      ["example/quiet"] = { id = 1, archived = true, public_at = NOW },
-      ["example/demo-app"] = { id = 2, public_at = NOW - HOUR, stars = 12 },
-    })
-    local dir = require("github_stats.storage").get_metric_dir("example/demo-app", "referrers")
-    for day, list in pairs({
-      ["2026-12-01"] = { { referrer = "old.example", count = 3, uniques = 1 } },
-      ["2026-12-20"] = {
-        { referrer = "old.example", count = 3, uniques = 1 },
-        { referrer = "example.org", count = 9, uniques = 5 },
-      },
-    }) do
-      assert(json.write(dir .. "/" .. day .. "T04-00-00.json", { timestamp = day .. "T04:00:00Z", data = list }))
+  -- The examples are what readers test against (docs/FEATURES/TRAFFIC-EXPORT.md): each is what the export really writes
+  -- for the data below, not a document somebody made up. TESTS/traffic_contract_spec.lua checks them against the schema.
+  describe("writes the example", function()
+    ---@param name string
+    ---@param at integer
+    local function is_example(name, at)
+      local file = ROOT .. "/schemas/github-traffic/1/examples/" .. name .. ".json"
+      assert.same(vim.json.decode(table.concat(vim.fn.readfile(file), "\n")), vim.json.decode(vim.json.encode(export.build(at))))
     end
-    assert.equals("written", (export.write(NOW)))
-    assert.equals("unchanged", (export.write(NOW + 60)))
 
-    local function read(path)
-      return vim.json.decode(table.concat(vim.fn.readfile(ROOT .. path), "\n"))
-    end
-    local doc = vim.json.decode(on_disk())
-    assert.same(read("/TESTS/golden/github-traffic-1/github-traffic.json"), doc)
+    it("full", function()
+      reload({ "example-owner/quiet", "example-owner/demo-app", "example-owner/hidden" })
+      write_digest("example-owner/quiet", 2, { referrers = {} })
+      local views = windows(42)
+      views.trend = 12.5
+      write_digest("example-owner/demo-app", 42, {
+        views = views,
+        referrers = { { referrer = "example.org", count = 9, uniques = 5 }, { referrer = "old.example", count = 3, uniques = 1 } },
+        paths = { { path = "/example-owner/demo-app", title = "demo-app", count = 30, uniques = 12 } },
+      })
+      write_digest("example-owner/hidden", 9)
+      write_manifest({
+        ["example-owner/quiet"] = { id = 1, archived = true, public_at = NOW },
+        ["example-owner/demo-app"] = { id = 2, public_at = NOW - HOUR, stars = 12 },
+      })
+      local dir = require("github_stats.storage").get_metric_dir("example-owner/demo-app", "referrers")
+      local old = { referrer = "old.example", count = 3, uniques = 1 }
+      for day, list in pairs({
+        ["2026-12-01"] = { old },
+        ["2026-12-20"] = { old, { referrer = "example.org", count = 9, uniques = 5 } },
+      }) do
+        assert(json.write(dir .. "/" .. day .. "T04-00-00.json", { timestamp = day .. "T04:00:00Z", data = list }))
+      end
+      is_example("full", NOW)
+      assert.equals("written", (export.write(NOW)))
+      assert.equals("unchanged", (export.write(NOW + 60)))
+      local schema = table.concat(vim.fn.readfile(ROOT .. "/schemas/github-traffic/1/github-traffic.schema.json"), "\n")
+      local violations = dofile(ROOT .. "/TESTS/json_schema.lua").violations
+      assert.same({}, violations(vim.json.decode(schema), vim.json.decode(on_disk())))
+    end)
 
-    local schema = read("/schemas/github-traffic/1/github-traffic.schema.json")
-    assert.same({}, violations(schema, doc))
-    -- and it does refuse
-    doc.repos[1].private = true
-    doc.repos[2].views.d7.count = -1
-    doc.repos[2].stars = "many"
-    assert.equals(3, #violations(schema, doc))
+    it("empty", function()
+      reload({ "example-owner/hidden", "example-owner/unconfirmed" })
+      is_example("empty", NOW)
+    end)
+
+    it("expired", function()
+      reload({ "example-owner/no-longer-shown" })
+      write_digest("example-owner/no-longer-shown", 8, {
+        fetched = "2026-12-01T04:23:00Z",
+        span = { from = "2026-10-01", to = "2026-11-30" },
+        referrers = {},
+        paths = {},
+      })
+      local at = NOW - 24 * 24 * HOUR
+      write_manifest({ ["example-owner/no-longer-shown"] = { public_at = at, stars = 5 } })
+      is_example("expired", at)
+    end)
+
+    it("texts-and-nulls", function()
+      reload({ "example-owner/texts", "example-owner/unknown" })
+      write_digest("example-owner/texts", 9, {
+        referrers = {
+          { referrer = "evil\27[31m.example", count = 9, uniques = 4 },
+          { referrer = "right-to-left\226\128\174.example", count = 8, uniques = 3 },
+          { referrer = "<b>bold</b>.example", count = 7, uniques = 2 },
+          { referrer = "[click](https://example.com/)", count = 6, uniques = 1 },
+        },
+        paths = {
+          { path = "/example-owner/texts\nsecond line", title = "<script>alert(1)</script>", count = 9, uniques = 4 },
+          {
+            path = "/example-owner/texts/<img src=x onerror=alert(1)>",
+            title = "[click](javascript:alert(1))",
+            count = 8,
+            uniques = 3,
+          },
+          { path = "/example-owner/texts/untitled", count = 7, uniques = 2 },
+        },
+      })
+      write_digest("example-owner/unknown", 1, { fetched = "", span = "" })
+      write_manifest({
+        ["example-owner/texts"] = { fork = true, public_at = NOW, stars = 0 },
+        ["example-owner/unknown"] = { public_at = NOW },
+      })
+      is_example("texts-and-nulls", NOW)
+    end)
   end)
 end)
