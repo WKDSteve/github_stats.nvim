@@ -148,6 +148,63 @@ function _G.run_cli(argv)
   end)
 end
 
+---The UTC day `n` days ago, as the stored files name it.
+---@param n integer
+---@return string
+function _G.day(n)
+  return os.date("!%Y-%m-%d", os.time() - n * 86400) --[[@as string]]
+end
+
+---Store `days` ("YYYY-MM-DD" -> count) of `metric` for `repo`.
+---@param repo string
+---@param metric "clones"|"views"
+---@param days table<string, integer>
+function _G.store(repo, metric, days)
+  local list = {}
+  for date, count in pairs(days) do
+    list[#list + 1] = { timestamp = date .. "T00:00:00Z", count = count, uniques = 1 }
+  end
+  assert(require("github_stats.storage").write_metric(repo, metric, { [metric] = list }))
+end
+
+---Set the plugin up with me/alpha, me/beta and me/gamma on a fresh data directory. In the last 30 days alpha has the
+---most clones (20), then gamma (12), then beta (4); beta has the most views (18). gamma had 100 clones 60 days ago.
+---`curl` is the stand-in, so a request would show in `_G.calls("curl")`.
+---@param dashboard? table `dashboard` of setup()
+function _G.boot_three(dashboard)
+  _G.fake_github()
+  _G.dir = vim.fn.tempname()
+  vim.fn.mkdir(_G.dir, "p")
+  require("github_stats").setup({
+    config_dir = _G.dir,
+    repos = { "me/alpha", "me/beta", "me/gamma" },
+    token_source = "file",
+    token_file = _G.token_file,
+    background = { enabled = false },
+    dashboard = dashboard,
+  })
+  local d = _G.day
+  _G.store("me/alpha", "clones", { [d(2)] = 10, [d(3)] = 10 })
+  _G.store("me/alpha", "views", { [d(2)] = 1 })
+  _G.store("me/beta", "clones", { [d(2)] = 4 })
+  _G.store("me/beta", "views", { [d(2)] = 9, [d(3)] = 9 })
+  _G.store("me/gamma", "clones", { [d(2)] = 12, [d(60)] = 100 })
+  _G.store("me/gamma", "views", { [d(2)] = 2 })
+end
+
+---The repositories of the dashboard in the order they are shown, e.g. "alpha beta gamma".
+---@return string
+function _G.order()
+  local names = {}
+  for line in _G.wintext():gmatch("[^\n]+") do
+    local name = not line:find("top:", 1, true) and line:match("me/(%a+)")
+    if name then
+      names[#names + 1] = name
+    end
+  end
+  return table.concat(names, " ")
+end
+
 ---Set the plugin up on a fresh data directory and seed it.
 function _G.boot()
   _G.dir = vim.fn.tempname()

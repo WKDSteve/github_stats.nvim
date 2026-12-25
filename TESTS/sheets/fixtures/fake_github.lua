@@ -1,7 +1,7 @@
 -- TESTS/sheets/fixtures/fake_github.lua -- the stand-in for `curl` and `gh` in the test sheets, run as
 -- `nvim -n -i NONE --headless -u NONE -l fake_github.lua <state-dir> <curl|gh> <argv...>` (redirect.lua builds that
 -- command line). Nothing reaches GitHub: `curl` answers the GitHub REST endpoints the plugin asks for with local data
--- (a 200 with headers, as `curl -i` prints it), `gh repo clone` clones the local bare repository named in
+-- (a 200 with headers, as `curl -i` prints it; a 404 for a repository named "gone"), `gh repo clone` clones the local bare repository named in
 -- `<state-dir>/origin.txt`, `gh api user` answers "me", `gh repo view` says the repository exists, `gh secret list`
 -- lists the workflow's secret, every other `gh` call succeeds silently. Each call is one
 -- JSON file in `<state-dir>/calls/` (`{ "program": ..., "argv": [...] }`), which a sheet reads (`_G.calls()`).
@@ -43,6 +43,9 @@ end
 ---@return table|nil
 local function answer(url)
   local path = url:gsub("^https?://[^/]+", ""):gsub("%?.*$", "")
+  if path:match("^/repos/[^/]+/gone/") then
+    return nil -- a repository that was deleted or renamed
+  end
   if path:match("^/repos/[^/]+/[^/]+/traffic/clones$") then
     return traffic("clones", 5)
   elseif path:match("^/repos/[^/]+/[^/]+/traffic/views$") then
