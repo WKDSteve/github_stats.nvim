@@ -51,11 +51,16 @@ function M.flow(fn)
   end)
 end
 
----Whether the caller runs inside a flow `M.flow` started.
+---False in a callback that runs in the flow's coroutine through a C call, where a yield raises: since Neovim 0.13 an
+---autocommand the flow triggers is one. LuaJIT only; PUC Lua 5.1 does not have it.
+---@type (fun(): boolean)?
+local isyieldable = rawget(coroutine, "isyieldable")
+
+---Whether the caller runs inside a flow `M.flow` started, at a point where it can be suspended.
 ---@return boolean
 local function in_kit_coroutine()
   local co, is_main = coroutine.running()
-  return not is_main and flows[co] == true
+  return not is_main and flows[co] == true and (not isyieldable or isyieldable())
 end
 
 ---Run `cmd` to its end and return the result: suspends a `kit.async` coroutine, blocks anywhere else.

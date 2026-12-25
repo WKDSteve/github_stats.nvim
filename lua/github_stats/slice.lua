@@ -34,10 +34,15 @@ local busy = false
 local job = nil
 local step_started = 0
 
+---False in a callback that runs in the job's coroutine through a C call, where a yield raises: since Neovim 0.13 an
+---autocommand the job triggers is one. LuaJIT only; PUC Lua 5.1 does not have it.
+---@type (fun(): boolean)?
+local isyieldable = rawget(coroutine, "isyieldable")
+
 ---Give the editor thread back now, whatever the budget says. Does nothing outside a job.
 ---@return nil
 function M.pause()
-  if not job or coroutine.running() ~= job then
+  if not job or coroutine.running() ~= job or (isyieldable and not isyieldable()) then
     return
   end
   async.await(function(resume)
