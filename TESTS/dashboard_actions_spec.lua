@@ -294,6 +294,27 @@ describe("dashboard actions", function()
       assert.is_true(done)
     end)
 
+    it("says that the refresh of the selected repository failed, and why", function()
+      package.loaded["github_stats.fetcher"].fetch_repo = function(repo, callback)
+        callback({ repo .. "/views" }, { [repo .. "/clones"] = "GitHub API error: HTTP 404: Not Found" })
+      end
+      local done = false
+      actions.force_refresh_selected(function()
+        done = true
+      end)
+      vim.wait(500, function()
+        return done
+      end, 5)
+
+      assert.is_true(done)
+      assert.equals(1, #notices)
+      assert.equals("warn", notices[1].level)
+      assert.equals(
+        "[github-stats] Could not refresh user/a (1 of 2 metrics): GitHub API error: HTTP 404: Not Found",
+        notices[1].message
+      )
+    end)
+
     it("works without an on_done callback", function()
       assert.has_no.errors(function()
         actions.force_refresh_selected()
