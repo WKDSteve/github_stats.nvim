@@ -263,6 +263,30 @@ describe("repo_manifest", function()
   end)
 
   describe("a renamed repository", function()
+    ---@param name string
+    ---@param file string
+    ---@param days table<string, integer>
+    local function write_views(name, file, days)
+      local views = {}
+      for date, count in pairs(days) do
+        views[#views + 1] = { timestamp = date .. "T00:00:00Z", count = count, uniques = 1 }
+      end
+      local dir = require("github_stats.storage").get_metric_dir(name, "views")
+      local stamp = file == "_archive" and "1970-01-01T00:00:00Z" or (file:sub(1, 10) .. "T04:00:00Z")
+      assert(json.write(dir .. "/" .. file .. ".json", { timestamp = stamp, data = { views = views } }))
+    end
+
+    ---@param name string
+    ---@return table<string, integer>
+    local function views_of(name)
+      local stats = assert(require("github_stats.analytics").query_metric({ repo = name, metric = "views", time_range = "all" }))
+      local out = {}
+      for date, day in pairs(stats.daily_breakdown) do
+        out[date] = day.count
+      end
+      return out
+    end
+
     it("keeps its older names, through a second rename and back", function()
       assert(manifest.record(listing({ repo("acme/a", 1) }), NOW))
       assert(manifest.record(listing({ repo("acme/b", 1) }), NOW))
@@ -282,6 +306,43 @@ describe("repo_manifest", function()
       assert(manifest.record(listing({ repo("acme/b", 1) }), NOW))
       assert(manifest.record(listing({ repo("acme/b", 1), repo("acme/a", 9), repo("Acme/A", 9) }), NOW))
       assert.same({}, manifest.previous_names("acme/b"))
+    end)
+
+    it("goes on with the history of its old name, whose folder is only read", function()
+      write_views("acme/old", "_archive", { ["2020-01-01"] = 5, ["2020-01-02"] = 6 })
+      write_views("acme/old", "2020-02-03T04-00-00", { ["2020-02-01"] = 7, ["2020-02-02"] = 1 })
+      write_views("acme/new", "2020-02-04T04-00-00", { ["2020-02-02"] = 9, ["2020-02-03"] = 3 })
+      assert(manifest.record(listing({ repo("acme/old", 1) }), NOW))
+      assert(manifest.record(listing({ repo("acme/new", 1) }), NOW))
+
+      local whole = { ["2020-01-01"] = 5, ["2020-01-02"] = 6, ["2020-02-01"] = 7, ["2020-02-02"] = 9, ["2020-02-03"] = 3 }
+      assert.same(whole, views_of("acme/new"))
+
+      local old_dir = require("github_stats.storage").get_metric_dir("acme/old", "views")
+      local before = vim.fn.readdir(old_dir)
+      local result, err = require("github_stats.retention").compact_metric("acme/new", "views")
+      assert.is_nil(err)
+      assert.equals(5, result.archived)
+      assert.equals(1, result.deleted)
+      assert.same(before, vim.fn.readdir(old_dir), "nothing below the old name is deleted")
+      assert.same(whole, views_of("acme/new"))
+
+      -- The new archive now holds it all: also without the link nothing is missing.
+      vim.fn.delete(manifest.path())
+      require("github_stats.storage").invalidate()
+      assert.same(whole, views_of("acme/new"))
+    end)
+
+    it("is not archived past a file of the old name that cannot be read", function()
+      write_views("acme/new", "2020-02-04T04-00-00", { ["2020-02-03"] = 3 })
+      local old_dir = require("github_stats.storage").get_metric_dir("acme/old", "views")
+      vim.fn.mkdir(old_dir, "p")
+      vim.fn.writefile({ "{ broken" }, old_dir .. "/2020-02-03T04-00-00.json")
+      assert(manifest.record(listing({ repo("acme/old", 1) }), NOW))
+      assert(manifest.record(listing({ repo("acme/new", 1) }), NOW))
+      local result, err = require("github_stats.retention").compact_metric("acme/new", "views")
+      assert.is_truthy(err)
+      assert.equals(0, result.deleted)
     end)
   end)
 end)
