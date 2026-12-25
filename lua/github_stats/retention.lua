@@ -100,13 +100,22 @@ local function load_archive(dir, metric)
   local path = dir .. "/" .. ARCHIVE_FILENAME
   local uv = vim.uv or vim.loop
 
-  if uv.fs_stat(path) == nil then
-    return empty_archive(metric), path, nil
+  local stat, stat_err, code = uv.fs_stat(path)
+  if stat == nil then
+    if code == "ENOENT" then
+      return empty_archive(metric), path, nil
+    end
+    -- not "no archive yet": the caller would write a new one over it
+    return empty_archive(metric), path, str_format("archive %s cannot be checked: %s", path, tostring(stat_err))
   end
 
   local parsed, read_err = require("lib.nvim.fs.json").read(path)
   if type(parsed) == "table" and type(parsed.data) == "table" and type(parsed.data[metric]) == "table" then
     return parsed, path, nil
+  end
+  -- A file that only could not be read now (locked, no permission) is not damaged: no copy of it.
+  if tostring(read_err):find("^read failed") then
+    return empty_archive(metric), path, str_format("archive %s cannot be read: %s", path, tostring(read_err))
   end
 
   -- File exists but is unreadable or malformed: its bytes are copied beside it, each broken
