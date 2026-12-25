@@ -421,12 +421,60 @@ describe("api", function()
     end)
   end)
 
+  describe("get_visibility", function()
+    ---@return string state, table|nil found
+    local function ask(repo)
+      local state, found
+      api.get_visibility(repo, function(s, f)
+        state, found = s, f
+      end)
+      wait_for(function()
+        return state ~= nil
+      end)
+      return state, found
+    end
+
+    it("says public only on a clear public answer about that very repository", function()
+      local body
+      responder = function()
+        return reply(body)
+      end
+      body = { full_name = "Acme/One", id = 7, private = false }
+      local state, found = ask("acme/one")
+      assert.equals("public", state)
+      assert.same({ name = "acme/one", id = 7, fork = false, archived = false }, found)
+      assert.is_truthy(requests[1].url:find("/repos/acme/one$"))
+
+      body = { full_name = "acme/one", id = 7, private = true }
+      assert.equals("private", ask("acme/one"))
+      body = { full_name = "acme/one", id = 7 }
+      assert.equals("failed", ask("acme/one"))
+      body = { full_name = "acme/other", id = 7, private = false }
+      assert.equals("failed", ask("acme/one"))
+    end)
+
+    it("tells a clear refusal from an outage", function()
+      responder = function()
+        return reply({ message = "Not Found" }, 404)
+      end
+      assert.equals("refused", ask("acme/one"))
+      responder = function()
+        return reply({ message = "oops" }, 502)
+      end
+      assert.equals("failed", ask("acme/one"))
+      responder = function()
+        return false, "no network"
+      end
+      assert.equals("failed", ask("acme/one"))
+    end)
+  end)
+
   describe("list_user_repos", function()
     ---Build a page of `n` repositories named after `prefix`.
     local function page(prefix, n)
       local out = {}
       for i = 1, n do
-        out[i] = { full_name = string.format("%s/repo%d", prefix, i) }
+        out[i] = { full_name = string.format("%s/repo%d", prefix, i), private = false }
       end
       return out
     end
@@ -478,7 +526,12 @@ describe("api", function()
 
     it("skips entries without a string full_name", function()
       responder = function()
-        return reply({ { full_name = "acme/one" }, { id = 5 }, "junk", { full_name = "acme/two" } })
+        return reply({
+          { full_name = "acme/one", private = false },
+          { id = 5, private = false },
+          "junk",
+          { full_name = "acme/two", private = false },
+        })
       end
 
       local names
@@ -490,6 +543,29 @@ describe("api", function()
       end)
 
       assert.same({ "acme/one", "acme/two" }, names)
+    end)
+
+    it("keeps only what GitHub calls public: private and an answer without the field are left out", function()
+      responder = function()
+        return reply({
+          { full_name = "acme/open", id = 7, private = false, fork = true, archived = true },
+          { full_name = "acme/secret", id = 8, private = true },
+          { full_name = "acme/unclear", id = 9 },
+          { full_name = "acme/odd", id = 10, private = "false" },
+        })
+      end
+
+      local names, found, complete
+      api.list_user_repos("acme", function(n, _, f, c)
+        names, found, complete = n, f, c
+      end)
+      wait_for(function()
+        return names ~= nil
+      end)
+
+      assert.same({ "acme/open" }, names)
+      assert.same({ { name = "acme/open", id = 7, fork = true, archived = true } }, found)
+      assert.is_true(complete)
     end)
 
     it("propagates a first-page failure as an error with no partial list", function()

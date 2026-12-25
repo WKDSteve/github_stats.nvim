@@ -173,12 +173,60 @@ local function max_user_repo_pages()
   return (type(n) == "number" and n > 0) and n or 30
 end
 
+---What this plugin keeps of a repository object of GitHub's REST API, nil unless GitHub says it is public. A missing or
+---odd `private` is not "public": nothing that is not known to be public may pass as a found repository.
+---@param item any
+---@return GHStats.FoundRepo|nil
+local function public_repo(item)
+  if type(item) ~= "table" or type(item.full_name) ~= "string" or item.private ~= false then
+    return nil
+  end
+  return {
+    name = item.full_name,
+    id = type(item.id) == "number" and item.id or nil,
+    fork = item.fork == true,
+    archived = item.archived == true,
+  }
+end
+
+---Ask GitHub whether one repository is public. `state` is
+--- - "public": it is, `found` describes it;
+--- - "private": GitHub says it is not;
+--- - "refused": a clear answer without the repository (404, a rename, no access): unknown, asking again soon is no use;
+--- - "failed": no usable answer (network, rate limit, 5xx, a field missing): unknown.
+---@param repo string "owner/name"
+---@param callback fun(state: "public"|"private"|"refused"|"failed", found: GHStats.FoundRepo|nil)
+function M.get_visibility(repo, callback)
+  local token = config.get_token()
+  fetch_json("/repos/" .. repo, token, function(data, _, answer)
+    if type(data) ~= "table" then
+      local status = answer.status or 0
+      local clear = (status >= 300 and status < 400) or (status >= 400 and status < 500 and status ~= 401)
+      callback(clear and not answer.rate_limited and "refused" or "failed")
+      return
+    end
+    if data.private == true then
+      callback("private")
+      return
+    end
+    local found = public_repo(data)
+    -- another repository than the one asked for says nothing about this one
+    if not found or found.name:lower() ~= repo:lower() then
+      callback("failed")
+      return
+    end
+    found.name = repo
+    callback("public", found)
+  end)
+end
+
 ---List all public repositories for a GitHub user, following pagination
 ---
 ---The paging itself (sequencing, page cap, keeping what arrived before a failing page) is
 ---`lib.nvim.net.paginate`; this only turns one page into its `full_name`s.
 ---@param username string GitHub username
----@param callback fun(repo_names: string[]|nil, err: string?) Completion callback
+---@param callback fun(repo_names: string[]|nil, err: string?, found: GHStats.FoundRepo[]|nil, complete: boolean|nil)
+---  Completion callback; `complete`: this is the whole listing (no error, not cut off at the page cap)
 function M.list_user_repos(username, callback)
   if type(username) ~= "string" or username == "" then
     schedule(function()
@@ -207,10 +255,12 @@ function M.list_user_repos(username, callback)
       end)
     end,
     on_done = function(r)
-      local names = {}
-      for _, repo in ipairs(r.items) do
-        if type(repo) == "table" and type(repo.full_name) == "string" then
-          table.insert(names, repo.full_name)
+      local names, found = {}, {}
+      for _, item in ipairs(r.items) do
+        local repo = public_repo(item)
+        if repo then
+          names[#names + 1] = repo.name
+          found[#found + 1] = repo
         end
       end
       if r.err and not r.partial then
@@ -218,7 +268,7 @@ function M.list_user_repos(username, callback)
         callback(nil, r.err)
       else
         -- Complete, capped, or a later page failed after some succeeded: what we have.
-        callback(names, r.err)
+        callback(names, r.err, found, r.err == nil and not r.truncated)
       end
     end,
   })
