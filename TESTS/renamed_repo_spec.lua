@@ -98,6 +98,26 @@ describe("a repository just renamed", function()
     assert.is_false((digest.stale()))
   end)
 
+  it("has the real days in the history of its referrers, and knows the new one", function()
+    local history = require("github_stats.popular_history")
+    local h = history.read(NEW, "referrers")
+    assert.equals(day(20), h.since)
+    assert.equals(day(2), h.seen["b.example"].first)
+    no_made_up_date(vim.json.encode(h))
+    assert.same({ "b.example" }, history.new_in_latest(NEW, "referrers"))
+
+    -- the first own snapshot, and retention writing the file
+    assert(json.write(storage.get_metric_dir(NEW, "referrers") .. "/" .. day(0) .. "T04-00-00.json", {
+      timestamp = day(0) .. "T04:00:00Z",
+      data = { { referrer = "a.example", count = 3, uniques = 1 } },
+    }))
+    local _, err = require("github_stats.retention").prune_metric(NEW, "referrers", { prune_days = 15 })
+    assert.is_nil(err)
+    local text = table.concat(vim.fn.readfile(history.path(NEW, "referrers")), "\n")
+    no_made_up_date(text)
+    assert.equals(day(20), vim.json.decode(text).since)
+  end)
+
   it("keeps the real days when retention folds them into its own archive", function()
     require("github_stats.retention").compact_metric(NEW, "views")
     local text = table.concat(vim.fn.readfile(storage.get_metric_dir(NEW, "views") .. "/_archive.json"), "\n")

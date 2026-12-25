@@ -24,12 +24,14 @@
 ---@field referrer string Referrer domain/path
 ---@field count integer Number of referrals
 ---@field uniques integer Unique referrers
+---@field is_new boolean|nil First seen within the last 7 days (set by analytics, never by GitHub)
 
 ---@class GHStats.GithubApiPath
 ---@field path string Repository path
 ---@field title string Page title
 ---@field count integer Number of views
 ---@field uniques integer Unique visitors
+---@field is_new boolean|nil First seen within the last 7 days (set by analytics, never by GitHub)
 
 ---What the server answered to one request, beside the data or the error text.
 ---@class GHStats.ApiAnswer
