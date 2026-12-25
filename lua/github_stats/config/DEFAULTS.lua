@@ -76,6 +76,8 @@ local DEFAULT_CONFIG = {
     custom = {},
   },
   dashboard = {
+    -- Gates auto_open and the dashboard health section only; `:GithubStats
+    -- dashboard` opens either way.
     enabled = true,
     auto_open = false,
     refresh_interval_seconds = 300, -- 5 minutes

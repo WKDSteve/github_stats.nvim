@@ -178,7 +178,7 @@ local function build(selected)
 end
 
 ---Build the dashboard context-menu entries for the current selection.
----Returns an empty list when the integration (or the dashboard) is disabled,
+---Returns an empty list when the integration (`dashboard.menu.enable`) is off,
 ---so a host can call this unconditionally.
 ---@return Ui.ContextMenu.Item[]
 function M.items()

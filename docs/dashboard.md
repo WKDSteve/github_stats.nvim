@@ -359,7 +359,7 @@ require("github_stats").setup({
     "username/repo3",
   },
   dashboard = {
-    enabled = true,
+    enabled = true,       -- gates auto_open and the health section only
     auto_open = false,
     refresh_interval_seconds = 300,
     sort_by = "clones",   -- applied when the dashboard opens
@@ -438,15 +438,19 @@ Initial render may be slow if no data is cached locally.
 
 ### Dashboard Won't Open
 
-#### Error: "Dashboard is disabled in configuration"
+#### It does not open on startup
 
-#### Solution:
+Auto-opening needs both switches:
 
 ```lua
 dashboard = {
   enabled = true,
+  auto_open = true,
 }
 ```
+
+`dashboard.enabled = false` only stops the auto-open (and skips the dashboard
+health checks); `:GithubStats dashboard` opens the dashboard either way.
 
 ---
 
