@@ -70,7 +70,7 @@ end
 ---@param history GHStats.StoredMetricData[] Array of stored metrics
 ---@return table<string, GHStats.DailyMetricData> # Map of ISO date -> latest data
 local function deduplicate_by_date(history)
-  ---@type table<string, {timestamp: string, count: integer, uniques: integer}>
+  ---@type table<string, {record: GHStats.StoredMetricData, count: integer, uniques: integer}>
   local by_date = {}
 
   -- Group by date, keeping track of fetch timestamp. `history` comes from
@@ -94,9 +94,9 @@ local function deduplicate_by_date(history)
             local date = extract_date(item.timestamp)
 
             -- Keep only latest fetch for this date
-            if not by_date[date] or record.timestamp > by_date[date].timestamp then
+            if not by_date[date] or storage.is_newer(record, by_date[date].record) then
               by_date[date] = {
-                timestamp = record.timestamp,
+                record = record,
                 count = tonumber(item.count) or 0,
                 uniques = tonumber(item.uniques) or 0,
               }
