@@ -235,6 +235,57 @@ describe("retention", function()
       assert.same({ two }, vim.fn.readfile(archive_path .. ".corrupt.2"))
     end)
 
+    it("leaves an archive alone that cannot be checked or read right now", function()
+      for offset = 0, 20 do
+        write_views_fetch(offset)
+      end
+      local archive_path = storage.get_metric_dir(REPO, "views") .. "/_archive.json"
+      local valid = '{"timestamp":"1970-01-01T00:00:00Z","data":{"views":[]}}'
+      vim.fn.writefile({ valid }, archive_path)
+      local function is_archive(p)
+        return (p:gsub("\\", "/")):match("/_archive%.json$") ~= nil
+      end
+
+      local luv = vim.uv or vim.loop
+      local real_stat = luv.fs_stat
+      luv.fs_stat = function(p, ...)
+        if is_archive(p) then
+          return nil, "EACCES: permission denied", "EACCES"
+        end
+        return real_stat(p, ...)
+      end
+      local ran, _, stat_err = pcall(retention.compact_metric, REPO, "views", { cutoff_days = 15 })
+      luv.fs_stat = real_stat
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_true(ran)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_not_nil(stat_err)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.same({ valid }, vim.fn.readfile(archive_path))
+
+      local fsjson = require("lib.nvim.fs.json")
+      local real_read = fsjson.read
+      -- the history reader opens the archive first; the lock sets in before the archive loader does
+      local reads = 0
+      fsjson.read = function(p)
+        if is_archive(p) then
+          reads = reads + 1
+          if reads > 1 then
+            return nil, "read failed: locked"
+          end
+        end
+        return real_read(p)
+      end
+      local ran2, _, read_err = pcall(retention.compact_metric, REPO, "views", { cutoff_days = 15 })
+      fsjson.read = real_read
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_true(ran2)
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_not_nil((read_err or ""):find("cannot be read", 1, true))
+      ---@diagnostic disable-next-line: undefined-field
+      assert.is_nil(vim.uv.fs_stat(archive_path .. ".corrupt"))
+    end)
+
     it("dry_run reports what would happen without touching the filesystem", function()
       for offset = 0, 20 do
         write_views_fetch(offset)
