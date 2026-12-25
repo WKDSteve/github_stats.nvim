@@ -357,7 +357,9 @@ local function recent(repo, metric, files)
   return history
 end
 
----@type table<string, { stamp: string, names: table<string, boolean>, current: string[] }>
+---@alias GHStats.FirstDay { first: string, new: boolean }
+
+---@type table<string, { stamp: string, names: table<string, boolean>, current: string[], days: table<string, GHStats.FirstDay> }>
 local new_memo = {}
 
 ---@param repo string
@@ -365,6 +367,7 @@ local new_memo = {}
 ---@param now? integer
 ---@return table<string, boolean> names by `foreign.key`
 ---@return string[] current the new ones in the newest snapshot, to be shown, most visits first
+---@return table<string, GHStats.FirstDay> days
 local function look(repo, metric, now)
   local dir = require("github_stats.storage").get_metric_dir(repo, metric)
   local path = M.path(repo, metric)
@@ -378,14 +381,14 @@ local function look(repo, metric, now)
   end
   local memo = new_memo[path]
   if memo and memo.stamp == stamp then
-    return memo.names, memo.current
+    return memo.names, memo.current, memo.days
   end
 
   local files = require("github_stats.storage").list_metric_files(repo, metric)
   table.sort(files, function(a, b)
     return a.name < b.name
   end)
-  local names, current = {}, {}
+  local names, current, days = {}, {}, {}
   local history, newest
   if #files > 0 then
     history = recent(repo, metric, files)
@@ -400,8 +403,10 @@ local function look(repo, metric, now)
   if history and history.since then
     local floor = day_number(today) - M.NEW_DAYS
     for name, entry in pairs(history.seen) do
-      if entry.first > history.since and day_number(entry.first) > floor then
-        names[name] = true
+      if entry.first > history.since then
+        local new = day_number(entry.first) > floor
+        names[name] = new or nil
+        days[name] = { first = entry.first, new = new }
       end
     end
   end
@@ -427,8 +432,8 @@ local function look(repo, metric, now)
       current[i] = item.text
     end
   end
-  new_memo[path] = { stamp = stamp, names = names, current = current }
-  return names, current
+  new_memo[path] = { stamp = stamp, names = names, current = current, days = days }
+  return names, current, days
 end
 
 ---The names first seen within the last `NEW_DAYS` days. None while the first snapshot is all there is to compare with,
@@ -449,6 +454,16 @@ end
 function M.new_in_latest(repo, metric, now)
   local _, current = look(repo, metric, now)
   return current
+end
+
+---The first day of every name that came after the first snapshot (of the others it is unknown), read-only.
+---@param repo string
+---@param metric "referrers"|"paths"
+---@param now? integer
+---@return table<string, GHStats.FirstDay> # by `foreign.key`: a name cleaning changed is not found by its text
+function M.first_days(repo, metric, now)
+  local _, _, days = look(repo, metric, now)
+  return days
 end
 
 return M

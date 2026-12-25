@@ -34,6 +34,9 @@ documented as part of the features they affect in
 - **Referrers and paths have a history**: `_referrers.json`/`_paths.json` keep when a name was first and last seen and one
   whole snapshot per 14 days, written before retention deletes the raw snapshots. A referrer first seen within the last
   7 days is marked in the dashboard and in `:GithubStats referrers`/`paths`.
+- **Traffic export** (`github-traffic/1`): `<digest_dir>/export/github-traffic.json` holds the traffic and the stars of all
+  repositories GitHub confirmed as public within 72 hours, for programs that show the whole fleet. The digests are
+  unchanged.
 
 ### Changed
 - **The dashboard ranks by views**: `dashboard.sort_by` defaults to `"views"` (a `config.json` that already names

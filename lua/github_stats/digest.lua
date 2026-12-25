@@ -584,7 +584,20 @@ function M.write_root(extra)
   return write_if_changed(M.root_path(), payload, false)
 end
 
----Build and write the digests of `repos`, then refresh `root.json`.
+---@internal
+---What follows the digests: `root.json`, and the export of the public repositories made from them.
+---@param repos? string[]
+---@param result? GHStats.Digest.WriteResult takes the errors
+local function publish(repos, result)
+  local _, root_err = M.write_root(repos)
+  local _, export_err = require("github_stats.traffic_export").write()
+  if result then
+    result.errors["root.json"] = root_err
+    result.errors["export"] = export_err
+  end
+end
+
+---Build and write the digests of `repos`, then refresh `root.json` and the export.
 ---
 ---A repository whose digest is unchanged is left alone. A repository with no
 ---history is skipped, not an error. One repository failing never stops the
@@ -621,10 +634,7 @@ function M.write(repos, opts)
     return result
   end
 
-  local _, root_err = M.write_root(repos)
-  if root_err then
-    result.errors["root.json"] = root_err
-  end
+  publish(repos, result)
 
   M.last_result = result
   return result
@@ -688,10 +698,7 @@ local function write_in_steps(repos)
 
   slice.pause()
   local ok, err = pcall(function()
-    local _, root_err = M.write_root(repos)
-    if root_err then
-      result.errors["root.json"] = root_err
-    end
+    publish(repos, result)
   end)
   if not ok then
     failure = failure or tostring(err)
@@ -725,7 +732,7 @@ function M.refresh_if_stale()
     if M.stale() then
       write_in_steps(config.get_repos())
     else
-      M.write_root()
+      publish()
     end
   end, record_error)
 end

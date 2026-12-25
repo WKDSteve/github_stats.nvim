@@ -47,6 +47,10 @@ local function run_cycle(first)
   if remote.active() then
     -- Who is watched was found by the workflow; an answer from before a switch to remote mode is out of date.
     config.set_discovered_repos(nil)
+    -- "Public" runs out also when no pull brings anything.
+    pcall(function()
+      require("github_stats.traffic_export").write_later()
+    end)
     if
       first and not remote.start_sync_due(remote.current() --[[@as GHStats.Storage]])
     then
@@ -80,7 +84,9 @@ local function run_cycle(first)
         if listing then
           manifest.record({ listing = listing })
         end
-        manifest.check_explicit((config.get() or {}).repos or {}, { listing = listing })
+        manifest.check_explicit((config.get() or {}).repos or {}, { listing = listing }, function()
+          require("github_stats.traffic_export").write_later()
+        end)
       end)
     end)
   end

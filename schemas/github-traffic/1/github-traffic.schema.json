@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/WKDSteve/github_stats.nvim/schemas/github-traffic/1/github-traffic.schema.json",
+  "title": "github-traffic/1",
+  "description": "Traffic of all public repositories in one file, written by github_stats.nvim (docs/FEATURES/TRAFFIC-EXPORT.md). This schema describes exactly what this version writes (a field nobody listed is refused here); a READER ignores unknown fields, refuses a higher schema and treats a missing or null value as unknown, never as 0.",
+  "type": "object",
+  "required": [
+    "schema",
+    "plugin",
+    "kind",
+    "form",
+    "generated_at",
+    "valid_until",
+    "capabilities",
+    "excluded",
+    "notes",
+    "repos"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "github-traffic/1"
+    },
+    "plugin": {
+      "const": "github_stats.nvim"
+    },
+    "kind": {
+      "const": "fleet"
+    },
+    "form": {
+      "const": "export"
+    },
+    "generated_at": {
+      "$ref": "#/$defs/time"
+    },
+    "valid_until": {
+      "description": "Past this time the file no longer proves that every repository in it is public: do not show it.",
+      "$ref": "#/$defs/time"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z_]+$"
+      }
+    },
+    "excluded": {
+      "description": "Tracked repositories left out because they are private or not confirmed public. Only the number.",
+      "$ref": "#/$defs/count"
+    },
+    "notes": {
+      "type": "object",
+      "required": [
+        "clones",
+        "uniques"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "clones": {
+          "const": "may_include_ci"
+        },
+        "uniques": {
+          "const": "sum_of_days"
+        }
+      }
+    },
+    "repos": {
+      "description": "Most views in 30 days first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/repo"
+      }
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "day": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "text": {
+      "description": "Other people's text, one line, without control, bidirectional or invisible characters. Still text, never markup.",
+      "type": "string"
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "count",
+        "uniques"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/count"
+        },
+        "uniques": {
+          "$ref": "#/$defs/count"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": [
+        "d7",
+        "d30",
+        "d90"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "d7": {
+          "$ref": "#/$defs/window"
+        },
+        "d30": {
+          "$ref": "#/$defs/window"
+        },
+        "d90": {
+          "$ref": "#/$defs/window"
+        },
+        "trend": {
+          "description": "Percent, the last 7 complete days against the 7 before.",
+          "type": "number"
+        }
+      }
+    },
+    "repo": {
+      "type": "object",
+      "required": [
+        "repo",
+        "archived",
+        "fork",
+        "stars",
+        "stars_at",
+        "views",
+        "clones"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "fork": {
+          "type": "boolean"
+        },
+        "stars": {
+          "description": "null: unknown, not 0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "stars_at": {
+          "description": "When GitHub said so; null with `stars`.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "fetched": {
+          "$ref": "#/$defs/time"
+        },
+        "span": {
+          "type": "object",
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/day"
+            },
+            "to": {
+              "$ref": "#/$defs/day"
+            }
+          }
+        },
+        "views": {
+          "$ref": "#/$defs/metric"
+        },
+        "clones": {
+          "$ref": "#/$defs/metric"
+        },
+        "referrers": {
+          "description": "GitHub's top 10 of the newest snapshot. Absent: unknown, not none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "referrer",
+              "count",
+              "uniques"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "referrer": {
+                "$ref": "#/$defs/text"
+              },
+              "count": {
+                "$ref": "#/$defs/count"
+              },
+              "uniques": {
+                "$ref": "#/$defs/count"
+              },
+              "first_seen": {
+                "description": "Absent: there from the first snapshot on, or unknown.",
+                "$ref": "#/$defs/day"
+              },
+              "new": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "paths": {
+          "description": "GitHub's top 10 of the newest snapshot. Absent: unknown, not none.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "count",
+              "uniques"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/text"
+              },
+              "count": {
+                "$ref": "#/$defs/count"
+              },
+              "uniques": {
+                "$ref": "#/$defs/count"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

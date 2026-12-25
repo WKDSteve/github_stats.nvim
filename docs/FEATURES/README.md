@@ -18,6 +18,7 @@ into [the documentation index](../README.md).
 | [../cli.md](../cli.md) | The headless entry `scripts/github_stats.lua` (`collect`, `report`; module `cli.lua`): one background cycle run to its end, exit codes 0/1/2/3 |
 | [DIGEST.md](DIGEST.md) | The per-repository traffic digest other programs read: the file contract, where it lives, discovery, and when it is written |
 | [RETENTION.md](RETENTION.md) | Archiving old clones/views and pruning stale referrers/paths snapshots |
+| [TRAFFIC-EXPORT.md](TRAFFIC-EXPORT.md) | One file with the traffic of all public repositories, for other programs |
 | [ANALYTICS.md](ANALYTICS.md) | The query engine, the report views built on it, ASCII charts, and period-over-period diffs |
 | [EXPORT.md](EXPORT.md) | CSV, Markdown, and PDF export, including the extension-defaulting rules |
 | [DATE_PRESETS.md](DATE_PRESETS.md) | Named date ranges, built-in and user-defined |
