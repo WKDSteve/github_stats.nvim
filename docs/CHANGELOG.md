@@ -24,6 +24,10 @@ dashboard bang, `dashboard.close()` crash, `setup(opts)` forwarding — are
 documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
+### Removed
+- **`dashboard.theme`**: it was reserved and never had an effect. A `setup()` or `config.json` that still carries it is
+  accepted, the value is dropped without a message.
+
 ### Fixed
 - **The right-click menu acts on the repository that was clicked**: details, force-refresh and export took the one
   selected before. The click now selects the repository; on the header and below the last one these entries are left out

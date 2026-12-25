@@ -162,7 +162,7 @@ true })`. The group table and how to override it are in
 `default = true` is the whole contract: colours come from the user's own
 colourscheme, and a single `:hi link GithubStatsTrendUp DiffAdd` overrides the
 plugin permanently. This is deliberately **not** a theme system —
-`dashboard.theme` stays reserved and highlighting needed no configuration
+highlighting needs no configuration
 surface at all.
 
 Placement is structural, not pattern-matched: `build_lines()` hands the

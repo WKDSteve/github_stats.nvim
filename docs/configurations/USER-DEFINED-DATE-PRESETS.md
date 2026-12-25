@@ -132,8 +132,7 @@ end
 :GithubStats chart username/repo clones last_14_days
 ```
 
-The name contains `last`, so `chart` routes it to `time_range` and it
-resolves. A name like `fortnight` would not.
+Every preset name resolves in `chart` and `show`, whatever it is called.
 
 ---
 
@@ -160,10 +159,9 @@ end
 - Start: 2025-04-01
 - End: 2026-03-31
 
-**Usage:** `fiscal_year` contains neither `last` nor `Nd`, so it resolves
-only at the dashboard's `T` prompt — see
-[Where presets actually resolve](#where-presets-actually-resolve). Naming it
-`last_fiscal_year` would additionally make it work with `chart`.
+**Usage:** `:GithubStats chart username/repo clones fiscal_year`, the same
+with `show`, or the dashboard's `T` prompt — see
+[Where presets actually resolve](#where-presets-actually-resolve).
 
 ---
 
@@ -193,8 +191,7 @@ end
 - Start: 2025-12-15 (Monday two weeks ago)
 - End: 2025-12-28 (Sunday this week)
 
-**Usage:** as with `fiscal_year`, the name resolves at the dashboard's `T`
-prompt. Rename it `last_sprint` to reach it from `:GithubStats chart` too.
+**Usage:** as with `fiscal_year`.
 
 ---
 

@@ -12,9 +12,7 @@
 ---     nothing here can clash with it,
 ---   * a user who wants something else writes one `:hi link` (or
 ---     `vim.api.nvim_set_hl`) and the `default = true` links step aside
----     permanently,
----   * `dashboard.theme` stays reserved -- this needed no configuration
----     surface at all.
+---     permanently. No configuration surface is needed for this.
 ---
 --- Placement is structural rather than pattern-matched: the geometry of an
 --- entry (title, Clones, Views, Period, separator) is already pinned by

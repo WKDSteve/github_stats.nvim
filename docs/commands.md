@@ -146,13 +146,10 @@ Displays detailed statistics for a single repository and metric, including total
 - Metric types: `clones`, `views`
 - Date preset names at both date slots — but see the warning below
 
-> **`show` does not resolve date presets.** Completion offers them, but
-> `show.lua` hands the argument straight to `analytics.query_metric` as
-> `start_date`, and `parse_date` there accepts `YYYY-MM-DD` only. A preset
-> name fails to parse and becomes *no filter at all*, so the command
-> silently reports the full stored history. Use ISO dates here, or
-> `:GithubStats chart` / the dashboard's `T` prompt for presets — see
-> [Where presets actually resolve](configurations/USER-DEFINED-DATE-PRESETS.md#where-presets-actually-resolve).
+`{start_date}` may also be a date preset name (`this_month`, `last_week`, a
+custom one): it sets both ends, and `end_date` is ignored. Anything else is
+rejected — see
+[Where presets actually resolve](configurations/USER-DEFINED-DATE-PRESETS.md#where-presets-actually-resolve).
 
 ### Smart Defaults:
 - No `start_date` → Shows all available data
@@ -420,17 +417,11 @@ Renders GitHub traffic data as ASCII sparklines or comparison charts. Provides v
 - `[start_date|time_range]` (optional) – Either a start date (`YYYY-MM-DD`) **or** a relative time range
 - `[end_date]` (optional) – End date (`YYYY-MM-DD`); ignored when the third argument was a time range
 
-**The third argument does double duty.** An argument that looks like `Nd`
-(`7d`, `30d`) or contains `last` (`last_month`, `last_quarter`) is treated
-as a *time range* and passed straight through as such; anything else is
-treated as a start date. So `:GithubStats chart user/repo clones 30d` is the
-last 30 days, while `:GithubStats chart user/repo clones 2025-11-01` is
-everything from that date on.
-
-That rule is also what decides whether a **date preset** works here: only
-names matching it reach `analytics.parse_time_range`, which is the only
-place presets are resolved. `last_quarter` works; `this_quarter` is treated
-as a start date, fails to parse, and silently filters nothing. See
+**The third argument does double duty.** Without a fourth argument it is a
+*time range*: `30d`, `8w`, `6m`, `1y`, `all`, `since:YYYY-MM-DD`, a preset name
+(`this_quarter`, `last_month`, a custom one) or a single date, which means
+"from that day on". With a fourth argument both must be `YYYY-MM-DD`. Anything
+else is rejected. See
 [Where presets actually resolve](configurations/USER-DEFINED-DATE-PRESETS.md#where-presets-actually-resolve).
 
 ### Autocompletion:

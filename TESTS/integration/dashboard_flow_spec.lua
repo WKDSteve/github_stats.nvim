@@ -29,7 +29,6 @@ describe("dashboard integration", function()
           refresh_interval_seconds = 0, -- Disable auto-refresh for test
           sort_by = "clones",
           time_range = "30d",
-          theme = "default",
           keybindings = {
             navigate_down = "j",
             navigate_up = "k",
