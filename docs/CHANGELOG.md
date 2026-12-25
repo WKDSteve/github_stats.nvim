@@ -31,6 +31,19 @@ documented as part of the features they affect in
 - **`data/repos.json`**: the collector writes down which repositories it found, which GitHub calls public, their stars and
   which were renamed. Remote mode now shows the repositories `watch_users` found (only the ones in `repos` before), and a renamed
   repository goes on with the history of its old name. A private repository is never named in the file.
+- **Referrers and paths have a history**: `_referrers.json`/`_paths.json` keep when a name was first and last seen and one
+  whole snapshot per 14 days, written before retention deletes the raw snapshots. A referrer first seen within the last
+  7 days is marked in the dashboard and in `:GithubStats referrers`/`paths`.
+
+### Changed
+- **The dashboard ranks by views**: `dashboard.sort_by` defaults to `"views"` (a `config.json` that already names
+  `"clones"` keeps it) and `top:` names the repository with the most views. Dashboard, `:GithubStats show … clones` and
+  `summary clones` say that clones probably include CI checkouts. `summary` lists the busiest repository first.
+- **Retention deletes no referrers/paths snapshot** while one of them, or their history file, cannot be read.
+
+### Security
+- **Referrers, paths and page titles are cleaned in one place** (`github_stats.foreign`), also in the digest: control
+  and escape sequences, line breaks, bidirectional and invisible characters.
 
 ### Removed
 - **`dashboard.theme`**: it was reserved and never had an effect. A `setup()` or `config.json` that still carries it is

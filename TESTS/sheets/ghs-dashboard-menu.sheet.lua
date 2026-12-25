@@ -7,7 +7,7 @@ return {
   sizes = { { rows = 40, cols = 130 } },
   steps = {
     {
-      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua"); vim.o.mouse = "a"; _G.boot_three()]],
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua"); vim.o.mouse = "a"; _G.boot_three({ sort_by = "clones" })]],
       note = "three repositories",
     },
     { keys = ":GithubStats dashboard<CR>", note = "open the dashboard" },

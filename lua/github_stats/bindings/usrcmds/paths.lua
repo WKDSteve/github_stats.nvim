@@ -47,8 +47,8 @@ function M.execute(args)
   }
 
   for i, path_data in ipairs(paths) do
-    tbl_insert(lines, str_format("%2d. %s", i, path_data.path))
-    tbl_insert(lines, str_format("    Title: %s", path_data.title))
+    tbl_insert(lines, str_format("%2d. %s%s", i, tostring(path_data.path), path_data.is_new and "  (new)" or ""))
+    tbl_insert(lines, str_format("    Title: %s", tostring(path_data.title)))
     tbl_insert(
       lines,
       str_format("    Count: %s, Uniques: %s", utils.format_number(path_data.count), utils.format_number(path_data.uniques))

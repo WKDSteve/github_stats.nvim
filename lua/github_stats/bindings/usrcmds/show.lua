@@ -103,6 +103,9 @@ function M.execute(args)
     "Daily Breakdown:",
     "----------------",
   }
+  if metric == "clones" then
+    table.insert(lines, 4, "Note: " .. require("github_stats.analytics").CLONES_HINT)
+  end
 
   -- Sort dates
   local dates = vim.tbl_keys(stats.daily_breakdown)

@@ -214,7 +214,14 @@ describe("dashboard render", function()
 
       local lines = render_lines({ "user/a" })
       assert.equals("╔" .. string.rep("═", 72) .. "╗", lines[1])
-      assert.equals("║" .. string.rep(" ", 21) .. "GitHub Stats Dashboard" .. string.rep(" ", 29) .. "║", lines[2])
+      assert.equals(
+        "║"
+          .. string.rep(" ", 5)
+          .. "GitHub Stats Dashboard  (clones probably include CI checkouts)"
+          .. string.rep(" ", 5)
+          .. "║",
+        lines[2]
+      )
     end)
   end)
 
@@ -355,10 +362,13 @@ describe("dashboard render", function()
       assert.is_truthy(header:find("70 views", 1, true))
     end)
 
-    it("names the repository with the most clones", function()
+    it("names the repository with the most views, however often another one is cloned", function()
       render_lines({ "user/quiet", "user/busy" }, { time_range = "max" })
       seed("user/quiet", 5, 1)
       seed("user/busy", 5, 9)
+      require("github_stats.storage").write_metric("user/quiet", "clones", {
+        clones = { { timestamp = tostring(os.date("%Y-%m-%d", os.time() - 86400)) .. "T00:00:00Z", count = 9999, uniques = 1 } },
+      })
       dashboard.schedule_render(true)
 
       local buf = assert(require("github_stats.state.ui_state").get_buf(), "dashboard.open() must have created a buffer")
@@ -367,7 +377,38 @@ describe("dashboard render", function()
       assert.is_truthy(header:find("top:user/busy", 1, true))
     end)
 
-    it("names no top repository when nothing was cloned", function()
+    it("marks a repository with a referrer first seen this week, on its title line, without a message", function()
+      render_lines({ "user/a", "user/b" })
+      local json = require("lib.nvim.fs.json")
+      local function store(ago, names)
+        local day = tostring(os.date("!%Y-%m-%d", os.time() - ago * 86400))
+        local data = {}
+        for i, name in ipairs(names) do
+          data[i] = { referrer = name, count = 10 - i, uniques = 1 }
+        end
+        local dir = storage.get_metric_dir("user/a", "referrers")
+        assert(json.write(dir .. "/" .. day .. "T04-00-00.json", { timestamp = day .. "T04:00:00Z", data = data }))
+      end
+      store(20, { "old.example" })
+      store(1, { "old.example", "first\27[31m.example", "second.example" })
+      storage.invalidate()
+
+      local real_notify, said = vim.notify, 0
+      vim.notify = function()
+        said = said + 1
+      end
+      dashboard.schedule_render(true)
+      vim.notify = real_notify
+
+      local buf = assert(require("github_stats.state.ui_state").get_buf())
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      assert.is_truthy(lines[dashboard_state.get_repo_line(1)]:find("  new: first?[31m.example +1", 1, true))
+      assert.is_falsy(lines[dashboard_state.get_repo_line(2)]:find("new:", 1, true))
+      assert.equals(0, said)
+      assert.equals(render.HEADER_LINES + 2 * render.ENTRY_LINES, #lines)
+    end)
+
+    it("names no top repository when nothing was viewed", function()
       -- With everything at zero, "top" would just be whichever name happens
       -- to sort first -- a number-shaped statement about nothing.
       local lines = render_lines({ "user/a", "user/b" })

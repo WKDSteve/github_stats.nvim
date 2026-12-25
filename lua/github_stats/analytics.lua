@@ -9,6 +9,9 @@ local storage = require("github_stats.storage")
 
 local M = {}
 
+---Said wherever clones are shown: GitHub does not tell a person from a build server.
+M.CLONES_HINT = "clones probably include CI checkouts"
+
 -- GitHub's traffic API reports at most a rolling 14-day window per fetch, but
 -- the archive retention folds old days into is one record with an item per day
 -- for as long as the plugin runs. This is a defensive bound on a single stored

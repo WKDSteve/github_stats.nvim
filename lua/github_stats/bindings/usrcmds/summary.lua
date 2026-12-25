@@ -42,7 +42,20 @@ function M.execute(args)
     "",
   }
 
-  for repo, stats in pairs(results) do
+  if metric == "clones" then
+    table.insert(lines, 3, "Note: " .. analytics.CLONES_HINT)
+  end
+
+  local repos = vim.tbl_keys(results)
+  table.sort(repos, function(a, b)
+    local x, y = results[a].total_count, results[b].total_count
+    if x ~= y then
+      return x > y
+    end
+    return a < b
+  end)
+  for _, repo in ipairs(repos) do
+    local stats = results[repo]
     tbl_insert(lines, str_format("Repository: %s", repo))
     tbl_insert(lines, str_format("  Period: %s to %s", stats.period_start, stats.period_end))
     tbl_insert(lines, str_format("  Total Count: %s", utils.format_number(stats.total_count)))

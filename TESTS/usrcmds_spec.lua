@@ -96,6 +96,7 @@ describe("usrcmds", function()
       query_all_repos = function(metric, s, e)
         return MODULES.query_all_repos(metric, s, e)
       end,
+      CLONES_HINT = "clones hint",
       get_top_referrers = function(repo, limit)
         return MODULES.get_top_referrers(repo, limit)
       end,
@@ -481,6 +482,23 @@ describe("usrcmds", function()
 
       assert.is_true(notified("Errors occurred"))
       assert.equals(1, #floats)
+    end)
+
+    it("lists the busiest repository first, and says for clones what may be in them", function()
+      MODULES.query_all_repos = function()
+        local out = {}
+        for repo, n in pairs({ ["user/few"] = 1, ["user/many"] = 50, ["user/also-few"] = 1 }) do
+          out[repo] = { period_start = "x", period_end = "y", total_count = n, total_uniques = 1 }
+        end
+        return out
+      end
+      summary.execute({ args = "clones" })
+      summary.execute({ args = "views" })
+
+      local clones, views = table.concat(floats[1].lines, "\n"), table.concat(floats[2].lines, "\n")
+      assert.is_truthy(views:find("user/many.*user/also%-few.*user/few"))
+      assert.is_truthy(clones:find("clones hint", 1, true))
+      assert.is_falsy(views:find("clones hint", 1, true))
     end)
 
     it("lists one block per repository", function()

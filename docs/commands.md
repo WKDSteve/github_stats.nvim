@@ -321,6 +321,8 @@ Top Referrers: username/repo
 ### Notes:
 - Data shows latest available snapshot from GitHub
 - Referrers are tracked by GitHub for 14 days
+- `(new)` marks a referrer first seen within the last 7 days ([RETENTION.md](FEATURES/RETENTION.md))
+- Control, escape, bidirectional and invisible characters in the text are shown as `?`
 - Empty results mean no referrer data available yet
 
 ### Use Cases:
@@ -782,8 +784,8 @@ falls outside the retention window (`opts.retention.cutoff_days`, default
 `15`, minimum enforced `14` to match GitHub's own rolling 14-day traffic
 window), its deduplicated `{count, uniques}` is folded into a per-repo/metric
 `_archive.json` file and the now-redundant raw fetch files are deleted. For
-`referrers`/`paths` (where only the latest snapshot is ever read), files
-older than `opts.retention.prune_days` (default `15`) are deleted outright,
+`referrers`/`paths` what they say about when a name was seen is kept first, then files
+older than `opts.retention.prune_days` (default `15`) are deleted,
 always keeping the newest. Runs automatically at most once per 24h after a
 fetch (`opts.retention.enabled`, default `true`); this command runs it
 on demand.

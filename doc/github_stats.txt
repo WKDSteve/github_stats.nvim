@@ -460,7 +460,8 @@ the dashboard subcommand.
 
                                                   *:GithubStats-referrers*
 :GithubStats referrers {repo} [limit]
-    Shows top referrers for a repository.
+    Shows top referrers for a repository. "(new)" marks one first seen
+    within the last 7 days.
 
     Parameters:~
         {repo}        Repository in "owner/repo" format
@@ -727,7 +728,7 @@ dashboard.trend_window_days     (integer)
 
 dashboard.sort_by               (string)
     Default sort criteria: "clones", "views", "name", or "trend".
-    Default: "clones"
+    Default: "views"
 
 dashboard.time_range            (string)
     Default time range: "7d", "30d", "90d", "max"/"all", or any expression
@@ -764,7 +765,7 @@ Example Configuration:~
         enabled = true,
         auto_open = false,
         refresh_interval_seconds = 300,
-        sort_by = "clones",
+        sort_by = "views",
         time_range = "30d",
         trend_window_days = 7,
         keybindings = {

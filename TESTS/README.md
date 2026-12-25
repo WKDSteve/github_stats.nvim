@@ -85,6 +85,11 @@ which resolves to the *user's own* `stdpath("config")` directory.
 | `fetcher_spec.lua` | `fetcher`: per-repo fan-out, the fetch-interval gate and `last_fetch.json`, the success/error summary, and which notifications a background cycle suppresses |
 | `health_spec.lua` | `health`: every branch of the `:checkhealth` report, read back through a stubbed `vim.health` |
 | `retention_spec.lua` | `retention`: compact/prune/`run_all`, plus the 24h `maybe_run_all` rate limit and `format_bytes` |
+| `watch_filter_spec.lua` | `watch_exclude`/`watch_forks`, and that neither touches the explicit `repos` list |
+| `repo_manifest_spec.lua` | `data/repos.json`: who counts as public (every doubt is a no), renames, broken and newer files |
+| `renamed_repo_spec.lua` | a repository renamed a moment ago, nothing stored below the new name: every date is the real one |
+| `popular_history_spec.lua` | first/last seen of referrers and paths, taking snapshots in before retention deletes them |
+| `foreign_spec.lua` | cleaning referrers, paths and titles, in the commands and in the digest |
 | `slice_spec.lua` | `slice`: background jobs in short steps (the time budget, turns for timers in between, one job after another, also after one raised, no effect outside a job) |
 | `statusline_spec.lua` | `statusline`: directory→slug resolution via `git remote` (cached, including the negative "not a repo" answer), the views-this-week TTL cache (hit and cold-after-`invalidate()`), every "renders empty" branch, and the `lualine_component` alias |
 | `storage_spec.lua` | `storage`: the read memo and its invalidation, the on-disk layout, the directory listing, deletion |

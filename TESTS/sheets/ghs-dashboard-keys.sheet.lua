@@ -9,7 +9,7 @@ return {
   steps = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_helpers.lua")
-      _G.boot_three({ keybindings = { cycle_sort = "o", force_refresh = "" } })
+      _G.boot_three({ sort_by = "clones", keybindings = { cycle_sort = "o", force_refresh = "" } })
       _G.shows = function(text) return _G.wintext():find(text, 1, true) ~= nil end]],
       note = "three repositories; sorting is moved to o, f is switched off",
     },
