@@ -9,6 +9,7 @@ local storage = require("github_stats.storage")
 
 local M = {}
 
+
 -- GitHub's traffic API reports at most a rolling 14-day window per fetch, but
 -- the archive retention folds old days into is one record with an item per day
 -- for as long as the plugin runs. This is a defensive bound on a single stored
@@ -569,10 +570,12 @@ end
 
 ---@internal
 ---The usable items of a referrers/paths snapshot, highest count first, as a new list of copies. A stored file is
----untrusted (SEC-33, see deduplicate_by_date): what is not a table is skipped, a count that is no number is 0.
+---untrusted (SEC-33, see deduplicate_by_date): what is not a table is skipped, a count that is no number is 0. Its
+---texts are other people's: cleaned here, for everyone who shows or writes them (`github_stats.foreign`).
 ---@param data any
 ---@return table[]
 local function top_items(data)
+  local foreign = require("github_stats.foreign")
   local items = {}
   if type(data) ~= "table" then
     return items
@@ -581,7 +584,7 @@ local function top_items(data)
     if type(item) == "table" then
       local copy = {}
       for key, value in pairs(item) do
-        copy[key] = value
+        copy[key] = type(value) == "string" and foreign.text(value) or value
       end
       copy.count, copy.uniques = tonumber(item.count) or 0, tonumber(item.uniques) or 0
       items[#items + 1] = copy
