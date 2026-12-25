@@ -44,7 +44,7 @@
 ---@field quit string Keybinding to quit dashboard
 
 ---@class GHStats.DashboardConfig
----@field enabled? boolean Whether dashboard is enabled
+---@field enabled? boolean Gates `auto_open` and the dashboard health section only; `:GithubStats dashboard` opens either way
 ---@field auto_open? boolean Whether to open the dashboard automatically on VimEnter
 ---@field refresh_interval_seconds? integer Auto-refresh interval
 ---@field sort_by? "clones"|"views"|"name"|"trend" Default sort criteria
@@ -62,7 +62,7 @@
 --- ends its `or` chain at DEFAULTS -- an optional there leaves the chain
 --- open, and `GHStats.DashboardState` declares both non-optional.
 ---@class GHStats.Dashboard.Resolved : GHStats.DashboardConfig
----@field enabled                  boolean
+---@field enabled                  boolean Gates `auto_open` and the health section, not the command
 ---@field refresh_interval_seconds integer
 ---@field sort_by                  "clones"|"views"|"name"|"trend"
 ---@field time_range               string

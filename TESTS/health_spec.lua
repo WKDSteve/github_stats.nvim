@@ -658,7 +658,9 @@ describe("health", function()
 
       health_mod.check()
 
-      assert.is_true(reported("info", "Dashboard disabled by configuration"))
+      assert.is_true(
+        reported("info", "Dashboard auto-open disabled by dashboard.enabled (:GithubStats dashboard still opens it)")
+      )
     end)
 
     it("treats a refresh interval of 0 as the documented off switch, not an error", function()

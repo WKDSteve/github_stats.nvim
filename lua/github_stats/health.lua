@@ -588,7 +588,7 @@ function M.check()
     elseif type(dashboard_cfg.enabled) ~= "boolean" then
       health.error("dashboard.enabled must be boolean", { "Set dashboard.enabled to true or false in config.json" })
     elseif not dashboard_cfg.enabled then
-      health.info("Dashboard disabled by configuration")
+      health.info("Dashboard auto-open disabled by dashboard.enabled (:GithubStats dashboard still opens it)")
     else
       health.ok("Dashboard enabled")
 
