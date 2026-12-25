@@ -42,6 +42,7 @@
 ---@field id integer|nil GitHub's id, which a rename does not change
 ---@field fork boolean
 ---@field archived boolean
+---@field stars integer|nil
 
 ---@class GHStats.StoredMetricData
 ---@field timestamp string When data was fetched

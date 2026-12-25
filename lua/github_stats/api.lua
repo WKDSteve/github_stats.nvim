@@ -186,6 +186,7 @@ local function public_repo(item)
     id = type(item.id) == "number" and item.id or nil,
     fork = item.fork == true,
     archived = item.archived == true,
+    stars = type(item.stargazers_count) == "number" and item.stargazers_count or nil,
   }
 end
 

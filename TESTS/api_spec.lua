@@ -548,7 +548,7 @@ describe("api", function()
     it("keeps only what GitHub calls public: private and an answer without the field are left out", function()
       responder = function()
         return reply({
-          { full_name = "acme/open", id = 7, private = false, fork = true, archived = true },
+          { full_name = "acme/open", id = 7, private = false, fork = true, archived = true, stargazers_count = 12 },
           { full_name = "acme/secret", id = 8, private = true },
           { full_name = "acme/unclear", id = 9 },
           { full_name = "acme/odd", id = 10, private = "false" },
@@ -564,7 +564,7 @@ describe("api", function()
       end)
 
       assert.same({ "acme/open" }, names)
-      assert.same({ { name = "acme/open", id = 7, fork = true, archived = true } }, found)
+      assert.same({ { name = "acme/open", id = 7, fork = true, archived = true, stars = 12 } }, found)
       assert.is_true(complete)
     end)
 

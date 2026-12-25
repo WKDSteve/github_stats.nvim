@@ -32,6 +32,7 @@ local RECHECK_S = 20 * 3600
 ---@field fork boolean|nil
 ---@field archived boolean|nil
 ---@field public_at integer|nil when GitHub last said "public" (Unix time); nil: the last check did not
+---@field stars integer|nil stars at `public_at` (the same answer said both); nil: unknown, not 0
 ---@field previous string[]|nil names it had before, newest first
 
 ---@return string|nil
@@ -69,6 +70,7 @@ local function entry_of(raw)
     fork = raw.fork == true or nil,
     archived = raw.archived == true or nil,
     public_at = integer(raw.public_at),
+    stars = integer(raw.stars),
     previous = #previous > 0 and previous or nil,
   }
 end
@@ -252,6 +254,7 @@ local function apply(repos, news, now)
         fork = repo.fork or nil,
         archived = repo.archived or nil,
         public_at = now,
+        stars = integer(repo.stars),
         previous = #names > 0 and names or nil,
       }
       denied[name] = nil
@@ -316,6 +319,11 @@ local function worth_writing(a, b)
     end
     local x, y = vim.deepcopy(old), vim.deepcopy(entry)
     x.public_at, y.public_at = nil, nil
+    -- A changed number waits for the daily write as well (the file then holds the older one, with its older time); one
+    -- that was unknown, or is now, does not.
+    if (x.stars == nil) == (y.stars == nil) then
+      x.stars, y.stars = nil, nil
+    end
     if not vim.deep_equal(x, y) then
       return true
     end

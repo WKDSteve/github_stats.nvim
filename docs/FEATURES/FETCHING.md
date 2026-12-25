@@ -94,7 +94,7 @@ constant.
 - **Written by:** whoever collects: the workflow (`collect`), or the background cycle in local mode
 
 ```json
-{ "schema": 1, "repos": { "owner/name": { "id": 1, "public_at": 1766650000, "archived": true, "previous": ["owner/old-name"] } } }
+{ "schema": 1, "repos": { "owner/name": { "id": 1, "public_at": 1766650000, "stars": 12, "archived": true, "previous": ["owner/old-name"] } } }
 ```
 
 It lies in the history folder and travels with it, so a machine that only pulls knows
@@ -110,6 +110,9 @@ It lies in the history folder and travels with it, so a machine that only pulls 
   counts for 72 hours, and only as long as no later check failed: an outage, a
   missing field, a repository that vanished from its owner's listing all mean "not
   known to be public".
+
+`stars` is the star count at `public_at`: the same answer holds it, so it costs no request.
+Only the current number, no history and nobody's name; missing means unknown, not 0.
 
 A repository GitHub calls private is never named in it, and one that becomes private is
 taken out. A repository in `repos` that is in no listing costs one request a day for
