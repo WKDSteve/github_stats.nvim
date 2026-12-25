@@ -20,7 +20,7 @@ return {
       expect = [[_G.cli_code == 0 and _G.cli_out:find("fetched 4 metrics, 0 errors", 1, true) ~= nil]],
       note = "exit 0, all four metrics fetched",
     },
-    { expect = [[#_G.calls("curl") == 4]], note = "from the stand-in, one request each" },
+    { expect = [[#_G.calls("curl") == 5]], note = "from the stand-in, one request each, and one whether it is public" },
     { expect = [[_G.cli_out:find("digests: 1 written", 1, true) ~= nil]], note = "and the digest written" },
     { lua = [[_G.run_cli(vim.list_extend({ "report", "--format=json" }, _G.base))]] },
     { wait = [[_G.cli_code ~= nil]], timeout = 10000 },
@@ -28,7 +28,7 @@ return {
       expect = [[_G.cli_code == 0 and vim.json.decode(_G.cli_out) ~= nil and _G.cli_out:find("me/proj", 1, true) ~= nil]],
       note = "report prints the history of me/proj as JSON",
     },
-    { expect = [[#_G.calls("curl") == 4]], note = "report never fetches" },
+    { expect = [[#_G.calls("curl") == 5]], note = "report never fetches" },
     { lua = [[_G.run_cli(vim.list_extend({ "collect", "--force", "--token-env=GHS_NO_SUCH_TOKEN" }, _G.base))]] },
     { wait = [[_G.cli_code ~= nil]], timeout = 10000 },
     {

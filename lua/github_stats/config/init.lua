@@ -220,18 +220,24 @@ end
 local discovered_repos = nil
 
 ---Set the repositories discovered via `watch_users` (replaces any previous set)
----@param repos string[]|nil Repository names ("owner/repo") discovered from watch_users; nil: none known
+---@param repos string[]|nil Repository names ("owner/repo") discovered from watch_users; nil: this session does not
+---  look itself (remote mode), what the collector wrote beside the history counts (`github_stats.repo_manifest`)
 ---@return nil
 function M.set_discovered_repos(repos)
   discovered_repos = repos
 end
 
 ---@internal
----The repositories `watch_users` found. `watch_exclude` applies here again, so a changed list takes effect without a new listing.
+---The repositories `watch_users` found: this session's own answer, else the collector's. `watch_exclude` applies to
+---both here, so a changed list takes effect without a new listing.
 ---@return string[]
 local function watched_repos()
   if not discovered_repos then
-    return {}
+    -- a problem with that file must not take the explicit list down with it
+    local ok, names = pcall(function()
+      return require("github_stats.repo_manifest").watched(config or {})
+    end)
+    return ok and names or {}
   end
   local filter = require("github_stats.watch_filter")
   return vim.tbl_filter(function(repo)

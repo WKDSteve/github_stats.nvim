@@ -27,6 +27,11 @@ return {
       wait = [[vim.deep_equal(require("github_stats.config").get_repos(), { "octo/alpha", "octo/beta" }) and not _G.called("curl", "/repos/octo/left-out/") and not _G.called("curl", "/repos/octo/forked/")]],
       note = "the one named by watch_exclude and the fork (watch_forks = false) are neither tracked nor fetched",
     },
+    {
+      wait = [[vim.uv.fs_stat(_G.dir .. "/data/repos.json") ~= nil]],
+      timeout = 10000,
+      note = "what was found is written beside the history",
+    },
     { keys = ":GithubStats summary clones<CR>" },
     {
       wait = [[_G.floattext():find("octo/alpha", 1, true) and _G.floattext():find("octo/beta", 1, true)]],

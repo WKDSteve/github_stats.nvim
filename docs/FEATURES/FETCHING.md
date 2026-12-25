@@ -70,13 +70,16 @@ the silence actually lives — is in
 ## Auto-discovery via `watch_users`
 
 - **Module:** `repo_discovery.lua` (`discover`) over `api.lua`'s `list_user_repos`, merged into `config.get_repos()`
-- **Config:** `opts.watch_users` (default `{}`), `opts.max_user_repo_pages` (default `30`)
+- **Config:** `opts.watch_users` (default `{}`), `opts.watch_exclude` (unset), `opts.watch_forks` (unset: `true`), `opts.max_user_repo_pages` (default `30`)
 
 Lists every public repository of each configured GitHub username
 (`api.list_user_repos`) and merges the result into the tracked repo list
 alongside the explicit `repos` list (explicit entries first, deduplicated).
 Re-resolved on every background cycle, so a newly created repo under a
-watched user starts appearing without editing config. A repo without push
+watched user starts appearing without editing config. Only an entry GitHub
+marks `"private": false` counts as found. `watch_exclude` and
+`watch_forks = false` narrow what was found (`watch_filter.lua`) and never touch
+`repos`. A repo without push
 access simply never populates traffic data — GitHub's traffic API requires
 it.
 
@@ -84,3 +87,31 @@ Listing pages at 100 repositories each, following at most
 `max_user_repo_pages` pages. Past that cap later repositories are **silently
 not tracked**, which is why the cap is a configuration key rather than a
 constant.
+
+## What the collector learns about the repositories: `data/repos.json`
+
+- **Module:** `repo_manifest.lua` (`record`, `check_explicit`, `watched`, `previous_names`, `is_public`)
+- **Written by:** whoever collects: the workflow (`collect`), or the background cycle in local mode
+
+```json
+{ "schema": 1, "repos": { "owner/name": { "id": 1, "public_at": 1766650000, "archived": true, "previous": ["owner/old-name"] } } }
+```
+
+It lies in the history folder and travels with it, so a machine that only pulls knows
+
+- **which repositories `watch_users` found.** Before this file existed, remote mode
+  collected them but showed only the ones in `repos`.
+- **which name a renamed repository had.** The same `id` under another name is a
+  rename: the history below the old name is read along with the new one's. The old
+  folder is only read, never changed or deleted; retention folds its days into the
+  new archive. A `repos` entry with the old name keeps failing (GitHub answers with a
+  redirect) until you change it.
+- **whether a repository is public.** `public_at` is when GitHub last said so. It
+  counts for 72 hours, and only as long as no later check failed: an outage, a
+  missing field, a repository that vanished from its owner's listing all mean "not
+  known to be public".
+
+A repository GitHub calls private is never named in it, and one that becomes private is
+taken out. A repository in `repos` that is in no listing costs one request a day for
+this. A broken file is copied to `repos.json.corrupt` before a new one is written; one
+of a newer plugin is left alone. An older plugin ignores the file.

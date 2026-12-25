@@ -8,7 +8,7 @@
 
 describe("cli", function()
   local cli, tmp, real_api, real_stdout, real_stderr, out, err, responder
-  local saved_token
+  local saved_token, visibility, listed
 
   ---@param argv string[]
   ---@return integer code
@@ -59,12 +59,23 @@ describe("cli", function()
     responder = function()
       return { count = 3, uniques = 2, clones = {}, views = {} }, nil
     end
+    visibility = {}
+    listed = function()
+      return {}, nil, {}, true
+    end
     real_api = package.loaded["github_stats.api"]
     package.loaded["github_stats.api"] = {
       fetch_metric_async = function(repo, metric, callback)
         vim.schedule(function()
           callback(responder(repo, metric))
         end)
+      end,
+      get_visibility = function(repo, callback)
+        local state = visibility[repo] or "failed"
+        callback(state, state == "public" and { name = repo, id = 1, fork = false, archived = false } or nil)
+      end,
+      list_user_repos = function(user, callback)
+        callback(listed(user))
       end,
     }
     for _, name in ipairs({
@@ -74,6 +85,8 @@ describe("cli", function()
       "github_stats.retention",
       "github_stats.digest",
       "github_stats.fetcher",
+      "github_stats.repo_discovery",
+      "github_stats.repo_manifest",
       "github_stats.cli",
     }) do
       package.loaded[name] = nil
@@ -233,6 +246,32 @@ describe("cli", function()
       assert.same({ "owner/alpha" }, result.refreshed)
       local rebuilt = vim.json.decode(table.concat(vim.fn.readfile(file), "\n"))
       assert.are_not.equal("2000-01-01T00:00:00Z", rebuilt.fetched)
+    end)
+
+    it("collect writes down what it found, and a machine that only has the files tracks it", function()
+      vim.fn.mkdir(tmp .. "/cfg", "p")
+      vim.fn.writefile({ '{ "repos": ["owner/alpha", "owner/secret"], "watch_users": ["acme"] }' }, tmp .. "/cfg/config.json")
+      visibility = { ["owner/alpha"] = "public", ["owner/secret"] = "private" }
+      listed = function()
+        return { "acme/app" }, nil, { { name = "acme/app", id = 4, fork = false, archived = false } }, true
+      end
+      assert.equals(0, run(args({ "collect", "--force" })), stderr())
+
+      for _, name in ipairs({ "github_stats.config", "github_stats.repo_manifest", "github_stats.digest", "github_stats.cli" }) do
+        package.loaded[name] = nil
+      end
+      cli = require("github_stats.cli")
+      assert.equals(0, run(args({ "report", "--format=json" })))
+      local names = vim.tbl_map(function(d)
+        return d.repo
+      end, vim.json.decode(stdout()).repos)
+      assert.same({ "owner/alpha", "owner/secret", "acme/app" }, names)
+
+      local manifest = require("github_stats.repo_manifest")
+      assert.is_true(manifest.is_public("owner/alpha"))
+      assert.is_true(manifest.is_public("acme/app"))
+      assert.is_false(manifest.is_public("owner/secret"))
+      assert.is_nil(table.concat(vim.fn.readfile(manifest.path())):find("secret", 1, true))
     end)
 
     it("report prints the history as the digest computes it, and names a repository without one", function()
