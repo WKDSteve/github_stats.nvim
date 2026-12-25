@@ -145,11 +145,25 @@ function M.force_refresh_selected(on_done)
   local repo = state.repos[state.current_index]
   local fetcher = require("github_stats.fetcher")
 
-  fetcher.fetch_repo(repo, function(success, _)
+  fetcher.fetch_repo(repo, function(success, errors)
     if #success > 0 then
       require("github_stats.digest").write_later({ repo })
     end
     vim.schedule(function()
+      -- One reason stands for all: the metrics of one repository mostly fail alike.
+      local metric, reason = next(errors)
+      if metric then
+        require("github_stats.config").notify(
+          string.format(
+            "[github-stats] Could not refresh %s (%d of %d metrics): %s",
+            repo,
+            vim.tbl_count(errors),
+            vim.tbl_count(errors) + #success,
+            tostring(reason)
+          ),
+          "warn"
+        )
+      end
       if on_done then
         on_done()
       end
