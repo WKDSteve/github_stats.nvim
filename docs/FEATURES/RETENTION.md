@@ -30,5 +30,5 @@ once archived, the raw fetch files behind those days are deleted. If it
 cannot be read or decoded, or a raw fetch file in the same directory can't
 be, `compact_metric` refuses to compact that repo/metric (no archiving, no
 deletion) and returns an error instead of silently starting over from an
-empty archive. The original bytes are preserved once as `_archive.json.corrupt`
+empty archive. The original bytes are preserved as `_archive.json.corrupt` (a later, different one as `.corrupt.2`, ...)
 next to it. Compaction resumes on its own once the file is fixed or removed.
