@@ -271,6 +271,25 @@ describe("remote", function()
       assert.equals("me\n", got)
     end)
 
+    -- An autocommand runs like this since Neovim 0.13. Before, it had a coroutine of its own; `gsub` calls its callback
+    -- in the running one on every version.
+    it("blocks in a callback that a C function calls inside the flow", function()
+      proc.exec = function(_, _, on_done)
+        vim.schedule(function()
+          on_done({ ok = true, code = 0, stdout = "me\n", stderr = "" })
+        end)
+      end
+      local ok, err, got
+      proc.flow(function()
+        ok, err = pcall(string.gsub, "x", "x", function()
+          got = proc.run({ "gh", "api", "user" }).stdout
+        end)
+      end)
+      proc.exec = fake_exec
+      assert.is_true(ok, tostring(err))
+      assert.equals("me\n", got)
+    end)
+
     it("runs a real process: exit code, stdout and stderr arrive (the stub-free path)", function()
       proc.exec = real_exec
       local script = tmp .. "/echo.lua"

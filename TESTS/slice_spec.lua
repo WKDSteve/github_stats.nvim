@@ -47,6 +47,25 @@ describe("slice", function()
     end)
   end)
 
+  -- An autocommand runs like this since Neovim 0.13. Before, it had a coroutine of its own; `gsub` calls its callback
+  -- in the running one on every version.
+  it("does nothing in a callback that a C function calls inside the job", function()
+    slice.BUDGET_MS = 0
+    local ok, err, finished
+    slice.run(function()
+      ok, err = pcall(string.gsub, "x", "x", function()
+        slice.pause()
+        slice.checkpoint()
+      end)
+      slice.pause()
+      finished = true
+    end, never)
+    wait_for(function()
+      return finished
+    end)
+    assert.is_true(ok, tostring(err))
+  end)
+
   it("starts on a later turn, not inside the caller", function()
     local ran = false
     slice.run(function()
