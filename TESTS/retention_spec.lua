@@ -68,7 +68,13 @@ describe("retention", function()
   before_each(function()
     -- Force fresh module instances: config/PATHS and any module-level state
     -- must not leak between tests.
-    for _, name in ipairs({ "github_stats.config", "github_stats.storage", "github_stats.analytics", "github_stats.retention" }) do
+    for _, name in ipairs({
+      "github_stats.config",
+      "github_stats.storage",
+      "github_stats.analytics",
+      "github_stats.popular_history",
+      "github_stats.retention",
+    }) do
       package.loaded[name] = nil
     end
     config = require("github_stats.config")

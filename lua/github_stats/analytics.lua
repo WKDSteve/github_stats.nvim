@@ -9,7 +9,6 @@ local storage = require("github_stats.storage")
 
 local M = {}
 
-
 -- GitHub's traffic API reports at most a rolling 14-day window per fetch, but
 -- the archive retention folds old days into is one record with an item per day
 -- for as long as the plugin runs. This is a defensive bound on a single stored
@@ -573,8 +572,9 @@ end
 ---untrusted (SEC-33, see deduplicate_by_date): what is not a table is skipped, a count that is no number is 0. Its
 ---texts are other people's: cleaned here, for everyone who shows or writes them (`github_stats.foreign`).
 ---@param data any
+---@param new_names table<string, boolean> names that count as new, by `foreign.key`
 ---@return table[]
-local function top_items(data)
+local function top_items(data, new_names)
   local foreign = require("github_stats.foreign")
   local items = {}
   if type(data) ~= "table" then
@@ -586,6 +586,7 @@ local function top_items(data)
       for key, value in pairs(item) do
         copy[key] = type(value) == "string" and foreign.text(value) or value
       end
+      copy.is_new = new_names[foreign.key(item.referrer or item.path) or ""] == true
       copy.count, copy.uniques = tonumber(item.count) or 0, tonumber(item.uniques) or 0
       items[#items + 1] = copy
     end
@@ -617,7 +618,7 @@ function M.get_top_referrers(repo, limit)
   -- latest.data itself, or this reorders the cached record in place for the
   -- rest of the session and every other reader (ERR-54).
   local latest = history[#history]
-  local referrers = top_items(latest.data)
+  local referrers = top_items(latest.data, require("github_stats.popular_history").new_names(repo, "referrers"))
 
   -- Take top N
   local results = {}
@@ -647,7 +648,7 @@ function M.get_top_paths(repo, limit)
   -- Use latest data. Same shared-record caveat as get_top_referrers above:
   -- sort a copy, not latest.data itself (ERR-54).
   local latest = history[#history]
-  local paths = top_items(latest.data)
+  local paths = top_items(latest.data, require("github_stats.popular_history").new_names(repo, "paths"))
 
   -- Take top N
   local results = {}

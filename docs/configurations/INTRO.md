@@ -346,7 +346,7 @@ data_dir = "/mnt/shared/github-stats"  -- Network storage
 Bounds on-disk growth. `cutoff_days` is the age at which a day's
 clones/views value is folded into a per-metric `_archive.json` and its raw
 fetch files are deleted; `prune_days` is the age at which a referrers/paths
-snapshot is deleted outright (the newest is always kept). `enabled = false`
+snapshot is deleted, after its names were taken into `_referrers.json`/`_paths.json` (the newest is always kept). `enabled = false`
 turns the opportunistic post-fetch run off, leaving only manual
 `:GithubStats compact`.
 

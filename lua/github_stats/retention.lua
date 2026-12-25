@@ -13,10 +13,10 @@
 --- archived, the raw fetch files that could only ever have contributed that
 --- (now-redundant) data are deleted.
 ---
---- referrers/paths: analytics.lua only ever reads the single latest file for
---- these (get_top_referrers/get_top_paths) -- older snapshots are already
---- dead weight today. They're pruned outright past `prune_days`, always
---- keeping the newest file so current behavior is unaffected.
+--- referrers/paths: what a snapshot says about when a name was seen is written
+--- into `_referrers.json`/`_paths.json` first (github_stats.popular_history),
+--- on every run and for every file, also the young ones. Files past
+--- `prune_days` are deleted after that, always keeping the newest one.
 
 local config = require("github_stats.config")
 local storage = require("github_stats.storage")
@@ -251,8 +251,9 @@ function M.compact_metric(repo, metric, opts)
   return { archived = newly_archived, deleted = deleted, freed_bytes = freed }, nil
 end
 
----Prune referrers/paths snapshots older than `prune_days`, always keeping
----the single most recent file -- the only one analytics.lua ever reads.
+---Take the referrers/paths snapshots into the history, then prune those older
+---than `prune_days`, always keeping the single most recent file. A snapshot or
+---history file that cannot be read means that nothing is deleted.
 ---@param repo string Repository identifier
 ---@param metric "referrers"|"paths" Metric type
 ---@param opts? { prune_days?: integer, dry_run?: boolean }
@@ -267,8 +268,17 @@ function M.prune_metric(repo, metric, opts)
   if err then
     return { archived = 0, deleted = 0, freed_bytes = 0 }, err
   end
-  if #files <= 1 then
+  if #files == 0 then
     return { archived = 0, deleted = 0, freed_bytes = 0 }, nil
+  end
+
+  local taken = nil
+  if not dry_run then
+    local fold_err
+    taken, fold_err = require("github_stats.popular_history").fold(repo, metric, files)
+    if not taken then
+      return { archived = 0, deleted = 0, freed_bytes = 0 }, fold_err
+    end
   end
 
   table.sort(files, function(a, b)
@@ -279,7 +289,7 @@ function M.prune_metric(repo, metric, opts)
   local deleted, freed = 0, 0
   for i = 1, #files - 1 do
     local file = files[i]
-    if file.date <= cutoff and file.path ~= newest.path then
+    if file.date <= cutoff and file.path ~= newest.path and (dry_run or (taken and taken[file.path])) then
       if dry_run then
         deleted = deleted + 1
         freed = freed + file.size

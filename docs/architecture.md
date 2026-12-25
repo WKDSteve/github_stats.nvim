@@ -13,14 +13,17 @@ in remote mode (the default) it is the clone of the data repository,
 ├── config.json                    # User configuration (optional)
 ├── last_fetch.json                # Interval tracking
 └── data/                          # data_dir (defaults to config_dir/data)
+    ├── repos.json                 # what the collector learnt about the repositories
     └── username_repo/             # sanitized "owner/repo"
         ├── clones/
         │   ├── _archive.json      # written by retention, one entry per aged-out day
         │   ├── 2025-12-20T10-30-00.json
         │   └── 2025-12-21T10-30-00.json
         ├── views/                 # same shape as clones/
-        ├── referrers/             # snapshots; only the newest is ever read
-        └── paths/                 # snapshots; only the newest is ever read
+        ├── referrers/             # snapshots, deleted after prune_days
+        ├── paths/                 # snapshots, deleted after prune_days
+        ├── _referrers.json        # first/last seen per referrer, one snapshot per 14 days
+        └── _paths.json            # the same for paths
 ```
 
 One file per fetch per repo per metric, named by timestamp. Only the latest
@@ -28,7 +31,7 @@ file per calendar day is used (`analytics.deduplicate_by_date`), so a
 repeated same-day fetch never double-counts. Growth is bounded by
 [retention](FEATURES/RETENTION.md), which folds aged-out clones/views days
 into `_archive.json` and deletes the raw files behind them, and prunes old
-referrers/paths snapshots outright.
+referrers/paths snapshots after noting in `_referrers.json`/`_paths.json` what they held.
 
 ### Where the history comes from: `remote/`
 
