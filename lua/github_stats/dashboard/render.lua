@@ -185,7 +185,7 @@ end
 ---@return string
 local function build_totals(stats_by_repo)
   local repo_count, clones_total, views_total = 0, 0, 0
-  local top_repo, top_clones = nil, -1
+  local top_repo, top_views = nil, -1
 
   for repo, stats in pairs(stats_by_repo) do
     repo_count = repo_count + 1
@@ -198,17 +198,18 @@ local function build_totals(stats_by_repo)
 
     -- Ties broken by name so the line does not flicker between equal repos
     -- from one render to the next (pairs() order is arbitrary).
-    if clones > top_clones or (clones == top_clones and top_repo and repo < top_repo) then
-      top_repo, top_clones = repo, clones
+    if views > top_views or (views == top_views and top_repo and repo < top_repo) then
+      top_repo, top_views = repo, views
     end
   end
 
   local summary =
     string.format("  %d repos  %s clones  %s views", repo_count, format_number(clones_total), format_number(views_total))
 
-  -- A top repo is only worth naming when something was actually cloned; with
+  -- By views: a busy build server makes any repository the most cloned one.
+  -- A top repo is only worth naming when something was actually viewed; with
   -- every repository at zero, "top" would just be whichever name sorts first.
-  if top_repo and top_clones > 0 then
+  if top_repo and top_views > 0 then
     summary = summary .. string.format("  top:%s", top_repo)
   end
 
@@ -247,8 +248,9 @@ local function build_header(state, stats_by_repo)
 
   -- The same width as the lines between them, whatever is configured.
   local border = string.rep("═", header_content_width())
-  local indent = math.max(0, math.floor(header_content_width() / 2) - 15)
-  local title = fit_width(string.rep(" ", indent) .. "GitHub Stats Dashboard", header_content_width())
+  local name = "GitHub Stats Dashboard  (" .. analytics.CLONES_HINT .. ")"
+  local indent = math.max(0, math.floor((header_content_width() - vim.fn.strdisplaywidth(name)) / 2))
+  local title = fit_width(string.rep(" ", indent) .. name, header_content_width())
 
   return {
     "╔" .. border .. "╗",
@@ -283,6 +285,7 @@ end
 ---@field clones GHStats.AggregatedStats|nil
 ---@field views GHStats.AggregatedStats|nil
 ---@field trend number? Percentage change over the fixed trend window, nil if that window holds no data
+---@field new_referrers string[]|nil Referrers first seen within the last days
 
 ---@internal
 ---Query clones/views for a repository, respecting the dashboard's time range
@@ -316,7 +319,26 @@ local function fetch_repo_stats(repo, time_range)
 
   local trend = analytics.trend_over(trend_stats and trend_stats.daily_breakdown or {}, trend_window)
 
-  return { clones = stats_clones, views = stats_views, trend = trend }
+  local new_referrers = require("github_stats.popular_history").new_in_latest(repo, "referrers")
+
+  return { clones = stats_clones, views = stats_views, trend = trend, new_referrers = new_referrers }
+end
+
+---Longest referrer named in the list; the whole one is in `:GithubStats referrers`.
+local MAX_NEW_CHARS = 40
+
+---@internal
+---@param names string[]|nil referrers first seen within the last days, most visits first
+---@return string # "" when there is none
+local function new_marker(names)
+  if not names or #names == 0 then
+    return ""
+  end
+  local first = names[1]
+  if vim.fn.strchars(first) > MAX_NEW_CHARS then
+    first = vim.fn.strcharpart(first, 0, MAX_NEW_CHARS) .. "…"
+  end
+  return "  new: " .. first .. (#names > 1 and (" +" .. (#names - 1)) or "")
 end
 
 ---@internal
@@ -430,7 +452,10 @@ local function build_entry(repo, index, is_selected, stats)
 
   -- Title line with selection indicator and trend
   local indicator = is_selected and "▶" or " "
-  table.insert(lines, string.format("%s %d. %s  %s", indicator, index, repo, trend_indicator(stats.trend)))
+  table.insert(
+    lines,
+    string.format("%s %d. %s  %s%s", indicator, index, repo, trend_indicator(stats.trend), new_marker(stats.new_referrers))
+  )
 
   local stats_clones = stats.clones
   local stats_views = stats.views

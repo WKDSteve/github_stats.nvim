@@ -252,7 +252,7 @@ describe("dashboard keymaps", function()
     local buf = open()
 
     mapping(buf, "s")()
-    assert.equals("views", dashboard_state.get_state().sort_by)
+    assert.equals("name", dashboard_state.get_state().sort_by)
 
     mapping(buf, "t")()
     assert.equals("90d", dashboard_state.get_state().time_range)
@@ -733,7 +733,7 @@ describe("context menu integration", function()
 
     item(menu.items(), "Cycle sort").cmd()
 
-    assert.equals("views", dashboard_state.get_state().sort_by)
+    assert.equals("name", dashboard_state.get_state().sort_by)
     assert.same({ false }, calls.render)
   end)
 

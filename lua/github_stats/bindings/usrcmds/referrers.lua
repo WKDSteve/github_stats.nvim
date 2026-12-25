@@ -46,7 +46,7 @@ function M.execute(args)
   }
 
   for i, ref in ipairs(referrers) do
-    table.insert(lines, str_format("%2d. %s", i, ref.referrer))
+    table.insert(lines, str_format("%2d. %s%s", i, tostring(ref.referrer), ref.is_new and "  (new)" or ""))
     table.insert(
       lines,
       str_format("    Count: %s, Uniques: %s", utils.format_number(ref.count), utils.format_number(ref.uniques))

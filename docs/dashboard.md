@@ -28,7 +28,11 @@ The dashboard provides a unified view of all configured repositories with:
 - Drill-down (`<CR>`) to a per-repository detail view with count and
   uniques sparklines
 
-Referrers and paths are collected and stored, but they are not part of the
+A repository with a referrer first seen within the last 7 days has `new: <referrer>` on its title
+line (`+n` for further ones). The totals name the repository with the most views, not clones: clones
+probably include CI checkouts, which GitHub does not tell apart, and the title says so.
+
+Referrers and paths are collected and stored, but they are not otherwise part of the
 dashboard — they have their own commands, `:GithubStats referrers` and
 `:GithubStats paths`.
 
@@ -362,7 +366,7 @@ require("github_stats").setup({
     enabled = true,       -- gates auto_open and the health section only
     auto_open = false,
     refresh_interval_seconds = 300,
-    sort_by = "clones",   -- applied when the dashboard opens
+    sort_by = "views",    -- applied when the dashboard opens
     trend_window_days = 7,  -- trend = last N days vs the N before
     time_range = "30d",   -- "7d"/"30d"/"90d"/"max"/"all" or any T-prompt expression
     header_width = 72,    -- content width between the header box's borders

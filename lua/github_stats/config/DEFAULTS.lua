@@ -81,7 +81,7 @@ local DEFAULT_CONFIG = {
     enabled = true,
     auto_open = false,
     refresh_interval_seconds = 300, -- 5 minutes
-    sort_by = "clones",
+    sort_by = "views",
     time_range = "30d",
     -- Trend compares the last N complete days against the N before them, the
     -- same N whatever range is displayed -- otherwise the arrow at Range:7d

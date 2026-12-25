@@ -100,30 +100,30 @@ describe("dashboard actions", function()
   end)
 
   describe("cycle_sort", function()
-    it("walks clones -> views -> name -> trend and back", function()
-      assert.equals("clones", current_sort())
-
-      actions.cycle_sort()
+    it("starts at views and walks name -> trend -> clones and back", function()
       assert.equals("views", current_sort())
+
       actions.cycle_sort()
       assert.equals("name", current_sort())
       actions.cycle_sort()
       assert.equals("trend", current_sort())
       actions.cycle_sort()
       assert.equals("clones", current_sort())
+      actions.cycle_sort()
+      assert.equals("views", current_sort())
     end)
 
     it("advances by a count", function()
       actions.cycle_sort(2)
 
-      assert.equals("name", current_sort())
+      assert.equals("trend", current_sort())
     end)
 
     it("takes a count larger than the cycle modulo its length", function()
       -- 5 over a four-entry cycle is one step along, not five laps.
       actions.cycle_sort(5)
 
-      assert.equals("views", current_sort())
+      assert.equals("name", current_sort())
     end)
 
     it("starts from the first entry when the current value is unknown", function()
