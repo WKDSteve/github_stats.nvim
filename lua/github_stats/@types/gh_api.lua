@@ -36,6 +36,13 @@
 ---@field status? integer HTTP status; nil without a response (no network, a timeout, no curl)
 ---@field rate_limited? boolean A 429, or a 403 whose headers say that the rate limit is the reason
 
+---A repository GitHub says is public.
+---@class GHStats.FoundRepo
+---@field name string "owner/name"
+---@field id integer|nil GitHub's id, which a rename does not change
+---@field fork boolean
+---@field archived boolean
+
 ---@class GHStats.StoredMetricData
 ---@field timestamp string When data was fetched
 ---@field data GHStats.GithubApiClonesResponse|GHStats.GithubApiViewsResponse|GHStats.GithubApiReferrer[]|GHStats.GithubApiPath[] Raw API response

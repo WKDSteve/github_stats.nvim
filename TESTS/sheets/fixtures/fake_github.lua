@@ -60,7 +60,12 @@ local function answer(url)
   elseif path:match("^/users/[^/]+/repos$") then
     local user = path:match("^/users/([^/]+)/repos$")
     -- one page: fewer than per_page entries end the listing
-    return { { full_name = user .. "/alpha" }, { full_name = user .. "/beta" } }
+    return {
+      { id = 1, full_name = user .. "/alpha", private = false },
+      { id = 2, full_name = user .. "/beta", private = false },
+    }
+  elseif path:match("^/repos/[^/]+/[^/]+$") then
+    return { id = 9, full_name = path:match("^/repos/(.*)$"), private = false }
   elseif path == "/rate_limit" then
     return { resources = { core = { limit = 5000, remaining = 4999, reset = 0 } } }
   end
