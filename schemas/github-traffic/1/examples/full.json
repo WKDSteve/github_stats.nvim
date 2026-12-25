@@ -15,7 +15,7 @@
   },
   "repos": [
     {
-      "repo": "example/demo-app",
+      "repo": "example-owner/demo-app",
       "archived": false,
       "fork": false,
       "stars": 12,
@@ -70,7 +70,7 @@
       ],
       "paths": [
         {
-          "path": "/example/demo-app",
+          "path": "/example-owner/demo-app",
           "title": "demo-app",
           "count": 30,
           "uniques": 12
@@ -78,7 +78,7 @@
       ]
     },
     {
-      "repo": "example/quiet",
+      "repo": "example-owner/quiet",
       "archived": true,
       "fork": false,
       "stars": null,

@@ -2,7 +2,7 @@
 
 - **Module:** `traffic_export.lua` (`build`, `write`, `write_later`, `path`)
 - **Usercmds:** `:GithubStats digest`
-- **Schema:** [`schemas/github-traffic/1`](../../schemas/github-traffic/1/github-traffic.schema.json), example: [`TESTS/golden/github-traffic-1`](../../TESTS/golden/github-traffic-1/github-traffic.json)
+- **Schema:** [`schemas/github-traffic/1`](../../schemas/github-traffic/1/github-traffic.schema.json), [examples](../../schemas/github-traffic/1/examples)
 
 All **public** repositories in one file, for a program that shows the whole fleet:
 `<digest_dir>/export/github-traffic.json`. The [digests](DIGEST.md) stay as they are; they are
@@ -48,6 +48,23 @@ appears; `:checkhealth github_stats` says so.
 - Do not show the file past `valid_until`.
 - Referrers, paths and titles are other people's text: cleaned of control, bidirectional and
   invisible characters, but still text, never markup.
+
+## Check your reader against the examples
+
+A reader tests its display against exactly these files in
+[`schemas/github-traffic/1/examples`](../../schemas/github-traffic/1/examples). The names and
+numbers are made up, and the times are fixed: set the clock of the test to
+`2026-12-25T06:00:00Z`, or the valid ones run out as well.
+
+| File | What must be seen |
+|---|---|
+| `full.json` | two repositories, `demo-app` first; `example.org` marked as new, `old.example` not; an archived one with unknown stars; "1 left out" |
+| `empty.json` | no repository, "2 left out"; not an error and not "no traffic" |
+| `expired.json` | **nothing of it**: `valid_until` is past, so not even the repository's name; say that the export is out of date |
+| `texts-and-nulls.json` | `<b>`, `<script>`, `<img …>` and `[click](…)` literally, as text and not as a link; `?` stays. `texts` has 0 stars, `unknown` has unknown ones, and no referrers, paths or dates, which is not "none" |
+
+This repository checks that the export really writes each of these files and that the schema
+accepts them. A further `*.json` in the folder is checked against the schema by itself.
 
 ## When it is written
 

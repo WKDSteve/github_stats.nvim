@@ -1,0 +1,134 @@
+{
+  "schema": "github-traffic/1",
+  "plugin": "github_stats.nvim",
+  "kind": "fleet",
+  "form": "export",
+  "generated_at": "2026-12-25T06:00:00Z",
+  "valid_until": "2026-12-28T06:00:00Z",
+  "capabilities": [
+    "referrers_first_seen"
+  ],
+  "excluded": 0,
+  "notes": {
+    "clones": "may_include_ci",
+    "uniques": "sum_of_days"
+  },
+  "repos": [
+    {
+      "repo": "example-owner/texts",
+      "archived": false,
+      "fork": true,
+      "stars": 0,
+      "stars_at": "2026-12-25T06:00:00Z",
+      "fetched": "2026-12-25T04:23:00Z",
+      "span": {
+        "from": "2026-10-01",
+        "to": "2026-12-24"
+      },
+      "views": {
+        "d7": {
+          "count": 9,
+          "uniques": 9
+        },
+        "d30": {
+          "count": 27,
+          "uniques": 18
+        },
+        "d90": {
+          "count": 45,
+          "uniques": 27
+        }
+      },
+      "clones": {
+        "d7": {
+          "count": 100,
+          "uniques": 100
+        },
+        "d30": {
+          "count": 300,
+          "uniques": 200
+        },
+        "d90": {
+          "count": 500,
+          "uniques": 300
+        }
+      },
+      "referrers": [
+        {
+          "referrer": "evil?[31m.example",
+          "count": 9,
+          "uniques": 4
+        },
+        {
+          "referrer": "right-to-left?.example",
+          "count": 8,
+          "uniques": 3
+        },
+        {
+          "referrer": "<b>bold</b>.example",
+          "count": 7,
+          "uniques": 2
+        },
+        {
+          "referrer": "[click](https://example.com/)",
+          "count": 6,
+          "uniques": 1
+        }
+      ],
+      "paths": [
+        {
+          "path": "/example-owner/texts?second line",
+          "title": "<script>alert(1)</script>",
+          "count": 9,
+          "uniques": 4
+        },
+        {
+          "path": "/example-owner/texts/<img src=x onerror=alert(1)>",
+          "title": "[click](javascript:alert(1))",
+          "count": 8,
+          "uniques": 3
+        },
+        {
+          "path": "/example-owner/texts/untitled",
+          "count": 7,
+          "uniques": 2
+        }
+      ]
+    },
+    {
+      "repo": "example-owner/unknown",
+      "archived": false,
+      "fork": false,
+      "stars": null,
+      "stars_at": null,
+      "views": {
+        "d7": {
+          "count": 1,
+          "uniques": 1
+        },
+        "d30": {
+          "count": 3,
+          "uniques": 2
+        },
+        "d90": {
+          "count": 5,
+          "uniques": 3
+        }
+      },
+      "clones": {
+        "d7": {
+          "count": 100,
+          "uniques": 100
+        },
+        "d30": {
+          "count": 300,
+          "uniques": 200
+        },
+        "d90": {
+          "count": 500,
+          "uniques": 300
+        }
+      }
+    }
+  ]
+}

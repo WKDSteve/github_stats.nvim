@@ -90,7 +90,8 @@ which resolves to the *user's own* `stdpath("config")` directory.
 | `renamed_repo_spec.lua` | a repository renamed a moment ago, nothing stored below the new name: every date is the real one |
 | `popular_history_spec.lua` | first/last seen of referrers and paths, taking snapshots in before retention deletes them |
 | `foreign_spec.lua` | cleaning referrers, paths and titles, in the commands and in the digest |
-| `traffic_export_spec.lua` | `github-traffic/1`: public repositories only (every doubt is a no), golden document and JSON Schema |
+| `traffic_export_spec.lua` | `github-traffic/1`: public repositories only (every doubt is a no), and that it writes each example document |
+| `traffic_contract_spec.lua` | every document in `schemas/github-traffic/1/examples` against the JSON Schema and the rules it cannot say (`json_schema.lua` is the checker) |
 | `slice_spec.lua` | `slice`: background jobs in short steps (the time budget, turns for timers in between, one job after another, also after one raised, no effect outside a job) |
 | `statusline_spec.lua` | `statusline`: directory→slug resolution via `git remote` (cached, including the negative "not a repo" answer), the views-this-week TTL cache (hit and cold-after-`invalidate()`), every "renders empty" branch, and the `lualine_component` alias |
 | `storage_spec.lua` | `storage`: the read memo and its invalidation, the on-disk layout, the directory listing, deletion |
