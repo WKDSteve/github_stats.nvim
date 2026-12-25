@@ -332,6 +332,31 @@ describe("repo_manifest", function()
       assert.same({}, manifest.previous_names("acme/b"))
     end)
 
+    for how, news in pairs({
+      ["turns private"] = function()
+        return { private = { "acme/new" } }
+      end,
+      ["is missing from a whole listing"] = function()
+        return listing({ repo("acme/other", 2) })
+      end,
+    }) do
+      it("loses the time before the rename when it " .. how .. ", also once it is public again; the files stay", function()
+        write_views("acme/old", "2020-02-03T04-00-00", { ["2020-02-01"] = 7 })
+        write_views("acme/new", "2020-02-04T04-00-00", { ["2020-02-03"] = 3 })
+        assert(manifest.record(listing({ repo("acme/old", 1) }), NOW))
+        assert(manifest.record(listing({ repo("acme/new", 1) }), NOW))
+        assert.same({ ["2020-02-01"] = 7, ["2020-02-03"] = 3 }, views_of("acme/new"))
+
+        assert(manifest.record(news(), NOW))
+        assert.is_nil(file_text():find("acme/new", 1, true))
+        assert.is_nil(file_text():find("acme/old", 1, true))
+        assert(manifest.record(listing({ repo("acme/new", 1) }), NOW))
+        assert.same({ ["2020-02-03"] = 3 }, views_of("acme/new"))
+        local dir = require("github_stats.storage").get_metric_dir("acme/old", "views")
+        assert.same({ "2020-02-03T04-00-00.json" }, vim.fn.readdir(dir))
+      end)
+    end
+
     it("goes on with the history of its old name, whose folder is only read", function()
       write_views("acme/old", "_archive", { ["2020-01-01"] = 5, ["2020-01-02"] = 6 })
       write_views("acme/old", "2020-02-03T04-00-00", { ["2020-02-01"] = 7, ["2020-02-02"] = 1 })
