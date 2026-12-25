@@ -274,9 +274,14 @@ local function newest_fetch(repo)
   -- A directory whose mtime did not move gained no snapshot file: the listing of the history (hundreds of files
   -- per repository, every `stale` check of the background cycle) is only repeated when one of them moved. A
   -- changed mtime only costs the listing again, so a sync tool rewriting mtimes cannot make the answer wrong.
-  local signature = {}
-  for _, metric in ipairs(SNAPSHOT_METRICS) do
-    local dir = storage.get_metric_dir(repo, metric)
+  local signature, dirs = {}, {}
+  -- A repository renamed just now has nothing of its own yet: its newest fetch is below the earlier name.
+  for _, name in ipairs(vim.list_extend({ repo }, require("github_stats.repo_manifest").previous_names(repo))) do
+    for _, metric in ipairs(SNAPSHOT_METRICS) do
+      dirs[#dirs + 1] = storage.get_metric_dir(name, metric)
+    end
+  end
+  for _, dir in ipairs(dirs) do
     local st = uv.fs_stat(dir)
     signature[#signature + 1] = dir .. (st and st.mtime and (":%d.%d"):format(st.mtime.sec, st.mtime.nsec) or ":none")
   end
@@ -286,8 +291,8 @@ local function newest_fetch(repo)
     return entry.fetched
   end
   local newest
-  for _, metric in ipairs(SNAPSHOT_METRICS) do
-    local handle = uv.fs_scandir(storage.get_metric_dir(repo, metric))
+  for _, dir in ipairs(dirs) do
+    local handle = uv.fs_scandir(dir)
     while handle do
       local name = uv.fs_scandir_next(handle)
       if not name then

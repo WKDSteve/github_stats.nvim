@@ -176,6 +176,31 @@ function M.write_metric(repo, metric, data)
 end
 
 ---@internal
+---How many names back the folder of a record belongs (`github_stats.repo_manifest`); no entry: the repository's own.
+---Beside the records and not in them: a record's timestamp is shown and compared as the date it is, and nothing of
+---this can get into a file.
+---@type table<table, integer>
+local name_level = setmetatable({}, { __mode = "k" })
+
+---Whether record `a` counts as newer than `b`: the order of `read_metric_history`, and who wins a day.
+---@description
+--- Every record of an earlier name is older than any own one, the own archive included: nothing below that name is
+--- ever tidied up, and an unfinished day in a fetch file there would hide the finished one for good. Otherwise the
+--- timestamp decides.
+---@param a GHStats.StoredMetricData
+---@param b GHStats.StoredMetricData
+---@return boolean
+function M.is_newer(a, b)
+  local a_level, b_level = name_level[a] or 0, name_level[b] or 0
+  if a_level ~= b_level then
+    return a_level < b_level
+  end
+  local a_ts = type(a.timestamp) == "string" and a.timestamp or ""
+  local b_ts = type(b.timestamp) == "string" and b.timestamp or ""
+  return a_ts > b_ts
+end
+
+---@internal
 ---List, read and sort the files of one metric directory, together with those of the folders the repository's history
 ---began in under an earlier name (`github_stats.repo_manifest`). Those are only ever read here: whoever writes, archives
 ---or deletes works on `dir` alone.
@@ -224,11 +249,7 @@ local function read_dir(dir, before, between_files)
         if file == "_archive.json" then
           parsed.timestamp = "1970-01-01T00:00:00Z"
         end
-        -- Every record of an earlier name counts as older than any own one, the own archive included: nothing below that
-        -- name is ever tidied up, and an unfinished day in a fetch file there would hide the finished one for good.
-        if level[i] > 0 and type(parsed.timestamp) == "string" then
-          parsed.timestamp = ("0"):rep(level[i]) .. parsed.timestamp
-        end
+        name_level[parsed] = level[i] > 0 and level[i] or nil
         table.insert(results, parsed)
       else
         table.insert(unreadable, str_format("%s (%s)", file, tostring(read_err)))
@@ -245,9 +266,7 @@ local function read_dir(dir, before, between_files)
   -- own record-level validation drops it from aggregation regardless of
   -- where it lands here.
   table.sort(results, function(a, b)
-    local a_ts = type(a.timestamp) == "string" and a.timestamp or ""
-    local b_ts = type(b.timestamp) == "string" and b.timestamp or ""
-    return a_ts < b_ts
+    return M.is_newer(b, a)
   end)
 
   if #unreadable > 0 then
