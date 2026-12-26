@@ -169,8 +169,9 @@ Then in init.lua:
 <
 
 Why Option B?~
-If you sync Neovim config across systems via Git, using config.json in
-stdpath('config') allows:
+In local mode (in remote mode, the default, config.json is in the clone of
+the data repository): if you sync Neovim config across systems via Git, using
+config.json in stdpath('config') allows:
   • Same historical data across all systems
   • Consistent repository lists
   • Everything in one backup-able location
@@ -236,15 +237,13 @@ progress_style          Progress indicator while a fetch is in flight.
                         over a dozen-plus repositories it can run for a
                         while with no output of its own.
 
-                        Requires lib.nvim, which provides the indicator
-                        via its `lib.nvim.progress` module. Without
-                        lib.nvim installed this option is silently a
-                        no-op and fetching behaves exactly as before.
+                        The indicator is drawn by the `lib.nvim.progress`
+                        module of lib.nvim, a required dependency.
 
                         Only manual fetches (`:GithubStats fetch`, the
-                        dashboard refresh keys) show an indicator — the
-                        silent background cycle never does, matching how
-                        it already suppresses info notifications.
+                        dashboard's `R`) show an indicator — the silent
+                        background cycle never does, matching how it
+                        already suppresses info notifications.
 
                         "auto" prefers fidget.nvim when installed and
                         falls back to vim.notify. "statusline" draws
@@ -431,7 +430,6 @@ the dashboard subcommand.
     Smart Defaults:~
         No start_date → All available data
         No end_date   → Today's date
-        Plugin notifies about applied defaults
 
     {start_date} may also be a preset name (|github_stats-date-presets|),
     which sets both ends.
@@ -445,7 +443,8 @@ the dashboard subcommand.
 
                                                     *:GithubStats-summary*
 :GithubStats summary {metric}
-    Shows summary across all configured repositories.
+    Shows summary across all configured repositories, listed by total count,
+    highest first.
 
     Parameters:~
         {metric}      "clones" or "views"
@@ -556,9 +555,9 @@ the dashboard subcommand.
         separate ones -- one CSV row (or Markdown table row) per date,
         with both metrics side by side. "all" + "both" produces one
         combined Markdown/PDF summary across every configured repository.
-        Summary reports (target "all", or a single-repo report) also
-        include a "## Highlights" section: most cloned/viewed repository,
-        best month, and best single day.
+        Every "all" summary export also includes a "## Highlights" section:
+        most cloned/viewed repository, best month, and best single day. A
+        single-repository report has none.
 
     Autocompletion: Repository names, metrics, file paths
 
@@ -586,6 +585,10 @@ the dashboard subcommand.
         YYYY-MM: Single month (e.g., 2025-01)
         YYYY:    Full year (e.g., 2025)
 
+    The percentage changes compare the totals, not the averages per day: for
+    periods of different length read the "Avg/Day" lines. A period without
+    stored days counts as zero.
+
     Autocompletion: Repository names, metrics, period suggestions
 
     Examples:~
@@ -599,7 +602,8 @@ the dashboard subcommand.
     this command runs it on demand.
 
     Optional: `dry-run` - Reports would-be archived/deleted counts and
-    freed bytes without touching disk
+    freed bytes without touching disk. In remote mode only `dry-run` is
+    available: the data repository's workflow compacts.
 
     Autocompletion: `dry-run`
 
@@ -629,6 +633,7 @@ the dashboard subcommand.
         • Configuration status
         • Token availability
         • Last fetch summary with detailed errors
+        • Digest directory and outcome of the last digest write
         • Test API call for first repository
 
     Use when:~
@@ -658,7 +663,7 @@ Opening the Dashboard:~
                                                    *:GithubStats-dashboard*
 >
     :GithubStats dashboard       Open dashboard
-    :GithubStats! dashboard      Open with forced refresh
+    :GithubStats! dashboard      Open, then force a fetch (remote mode: pull)
 
 
 Dashboard Layout:~
@@ -691,6 +696,7 @@ Actions:~
                   (no API call); see |github_stats-dashboard-caching|
   R               Force-fetch all repositories from GitHub (bypass interval)
   f               Force-fetch selected repository from GitHub (bypass interval)
+                  (in remote mode R and f pull the data repository instead)
   s               Cycle sort criteria (clones/views/name/trend)
   t               Cycle time range (7d/30d/90d/max)
   T               Enter a custom time range (e.g. "14d", "3m", "1y",
@@ -848,12 +854,12 @@ Colours:~
 
 Totals:~
   The header's second line summarises every configured repository over the
-  active range, and names the one with the most clones:
+  active range, and names the one with the most views:
 >
     2 repos  2,540 clones  2,540 views  top:user/a
 <
   It follows the time range, so "max" gives all-time totals. No top
-  repository is named while nothing has been cloned.
+  repository is named while nothing has been viewed.
 
 Sparklines:~
   Each entry's "Period:" line ends with a sparkline of daily clones over
@@ -906,7 +912,7 @@ Time Ranges:~
   Whatever range is active, the header status line appends the window it
   actually resolved to, or "(no data)" when nothing is stored yet:
 >
-    Sort:clones   Range:max (2025-03-04 -> 2026-08-22, 172 days)
+    Sort:clones  Range:max (2025-03-04 -> 2026-08-22, 172d)  Trend:7d/7d
 <
 
                                         *github_stats-time-range-expressions*
@@ -1003,6 +1009,7 @@ Summary Export:~
   - Overview table
   - Detailed sections per repository
   - Recent data trends
+  - A "## Highlights" section
 
 ==============================================================================
 DIFF                                                      *github_stats-diff*
@@ -1029,13 +1036,13 @@ Example Output:~
       Total Count:   1,234
       Total Uniques: 567
       Days:          31
-      Avg/Day:       39 count, 18 uniques
+      Avg/Day:       40 count, 18 uniques
 
     Period 2: 2025-02
       Total Count:   1,423
       Total Uniques: 645
       Days:          28
-      Avg/Day:       50 count, 23 uniques
+      Avg/Day:       51 count, 23 uniques
 
     Changes:
     ──────────────────────────────────────────────────────────────────
@@ -1049,7 +1056,7 @@ Date range presets provide quick access to common time periods without
 requiring full ISO date strings.
 
 Built-in Presets:~
-  today           Current day only
+  today           Current day only (no data: today is never part of a result)
   yesterday       Previous day
   last_week       7 days ago to today
   last_month      30 days ago to today
@@ -1102,8 +1109,13 @@ Example Configuration:~
       local sprint_length = 14 * 86400
       local date_info = os.date("*t", now)
       local days_since_monday = (date_info.wday == 1) and 6 or (date_info.wday - 2)
-      local monday = now - (days_since_monday * 86400)
-      local sprint_start = monday - (monday % sprint_length)
+      -- noon, so a DST change cannot shift the day
+      local monday = os.time({ year = date_info.year, month = date_info.month,
+        day = date_info.day, hour = 12 }) - (days_since_monday * 86400)
+      -- align to the cycle: any Monday a sprint started on
+      local anchor = os.time({ year = 2025, month = 1, day = 6, hour = 12 })
+      local weeks = math.floor((monday - anchor) / (7 * 86400) + 0.5)
+      local sprint_start = monday - (weeks % 2) * 7 * 86400
       local sprint_end = sprint_start + sprint_length - 86400
       return os.date("%Y-%m-%d", sprint_start), os.date("%Y-%m-%d", sprint_end)
     end
@@ -1156,7 +1168,7 @@ Preset not appearing:~
   • Verify preset added after setup() call
   • Check: :lua print(vim.inspect(require("github_stats.date_presets").list()))
 
-"Unknown preset" error:~
+"Invalid date/range/preset" (chart) or "... or a known preset" (show):~
   • Check spelling of preset name
   • Ensure config.date_presets.enabled = true
   • Verify preset function is properly assigned
@@ -1289,7 +1301,7 @@ File Format (Example):~
 <
 
 Storage Management:~
-  • JSON-based (~2KB per data point)
+  • JSON-based (~2KB per fetch file: one per fetch, repository and metric)
   • Atomic writes (temp + rename)
   • Automatic directory creation
   • Automatic cleanup after a fetch, at most once per 24h (retention.*,
@@ -1308,9 +1320,9 @@ Where:~
     <stdpath('data')>/github_stats.nvim/root.json   pointer, always here
     <digest_dir>/digest/<owner_repo>.json           one file per repository
 <
-The history lives in the (synced) Neovim config; the digest is derived and
-rewritten in place, so it is local to each machine and rebuilt from the
-history whenever that is newer. `root.json` names where the digests really
+The history lives in the data repository clone (local mode: the synced Neovim
+config); the digest is derived and rewritten in place, so it is local to each
+machine and rebuilt from the history whenever that is newer. `root.json` names where the digests really
 are, so a reader needs no setting even when `digest_dir` is overridden.
 
 Contents:~
@@ -1338,7 +1350,7 @@ Commands: |:GithubStats-digest|
 ==============================================================================
 TROUBLESHOOTING                              *github_stats-troubleshooting*
 
-Problem: "Token error: GITHUB_TOKEN not set"~
+Problem: "Environment variable GITHUB_TOKEN not set or empty"~
 Solution:~
     1. Set token: `export GITHUB_TOKEN="ghp_..."`
     2. Restart Neovim
@@ -1346,7 +1358,8 @@ Solution:~
 
 Problem: "No data found for username/repo"~
 Possible Causes:~
-    1. Repository name in configuration incorrect (case-sensitive)
+    1. Repository name in configuration incorrect (the history is keyed by the
+       name as written)
     2. No data fetched yet → :GithubStats fetch force
     3. Token lacks permission for repository
 
