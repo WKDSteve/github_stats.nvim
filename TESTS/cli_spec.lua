@@ -190,6 +190,17 @@ describe("cli", function()
       assert.matches("unknown command fetchall", stderr())
     end)
 
+    it("--help and -h print the usage on stdout (exit 0), also behind a command that then does not run", function()
+      for _, argv in ipairs({ { "--help" }, { "-h" }, { "collect", "--help" }, { "-h", "collect" } }) do
+        assert.equals(0, run(argv), table.concat(argv, " "))
+        assert.matches("usage:", stdout())
+        assert.equals("", stderr())
+      end
+      vim.env.GITHUB_TOKEN = nil
+      assert.equals(0, run(args({ "collect", "--repos=owner/alpha", "--help" })))
+      assert.equals(0, vim.fn.isdirectory(tmp .. "/cfg/data/owner_alpha"))
+    end)
+
     it("collect without a token is a configuration error (exit 2) and fetches nothing", function()
       vim.env.GITHUB_TOKEN = nil
       assert.equals(2, run(args({ "collect", "--repos=owner/alpha" })))

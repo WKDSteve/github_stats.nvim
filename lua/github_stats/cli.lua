@@ -26,7 +26,7 @@ commands:
   collect   fetch the traffic of every tracked repository (respects fetch_interval_hours unless --force), run
             retention, write the digests; waits until all of it is done
   report    print the traffic the history holds (7/30/90 complete days, trend), never fetches
-  help      this text
+  help      this text (also --help, -h, anywhere on the line)
 
 options:
   --repos=<owner/name,...>   these repositories instead of the configured ones (and no watch_users discovery)
@@ -55,6 +55,7 @@ exit: 0 done, 1 a fetch or digest error, 2 usage/configuration, 3 environment (c
 ---@field timeout_s integer
 ---@field format "text"|"json"
 ---@field quiet boolean
+---@field help? boolean
 
 local FLAGS = {
   ["--force"] = "force",
@@ -86,7 +87,9 @@ function M.parse(argv)
   local opts = { command = "", force = false, timeout_s = 600, format = "text", quiet = false }
   for _, a in ipairs(argv) do
     local key, value = a:match("^(%-%-[%w%-]+)=(.*)$")
-    if FLAGS[a] then
+    if a == "--help" or a == "-h" then
+      opts.help = true
+    elseif FLAGS[a] then
       opts[FLAGS[a]] = true
     elseif key and VALUES[key] then
       local name = VALUES[key]
@@ -414,9 +417,13 @@ function M.run(argv)
     say(io.stderr, USAGE)
     return 2
   end
-  if opts.command == "" or opts.command == "help" or opts.command == "--help" then
-    say(opts.command == "" and io.stderr or io.stdout, USAGE)
-    return opts.command == "" and 2 or 0
+  if opts.help or opts.command == "help" then
+    say(io.stdout, USAGE)
+    return 0
+  end
+  if opts.command == "" then
+    say(io.stderr, USAGE)
+    return 2
   end
   if opts.command ~= "collect" and opts.command ~= "report" then
     say(io.stderr, ("error: unknown command %s"):format(opts.command))
