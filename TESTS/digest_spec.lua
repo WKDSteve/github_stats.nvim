@@ -825,6 +825,42 @@ describe("digest", function()
       end)
     end
 
+    it(":GithubStats digest never holds the editor for 200 ms", function()
+      seed_many("views", 20)
+      seed_many("clones", 20)
+      local notices = {}
+      config.notify = function(message)
+        notices[#notices + 1] = message
+      end
+      package.loaded["github_stats.bindings.usrcmds.digest"] = nil
+      local command = require("github_stats.bindings.usrcmds.digest")
+      local restore = slow_reads(10)
+
+      -- 40 reads of 10 ms are 400 ms of work: in one halt, the longest gap between two ticks is at least that.
+      local last, longest = vim.uv.hrtime(), 0
+      local function lap()
+        local now = vim.uv.hrtime()
+        longest = math.max(longest, (now - last) / 1e6)
+        last = now
+      end
+      local timer = assert(vim.uv.new_timer())
+      timer:start(1, 1, lap)
+
+      command.execute({})
+      vim.wait(5000, function()
+        return #notices > 0
+      end, 5)
+      lap() -- a halt that no tick followed counts too
+      timer:stop()
+      timer:close()
+      restore()
+
+      assert.equals(1, #notices)
+      assert.is_truthy(notices[1]:find("1 written", 1, true))
+      assert.is_true(longest < 200, "longest halt in ms: " .. longest)
+      package.loaded["github_stats.bindings.usrcmds.digest"] = nil
+    end)
+
     it("holds the same data as a digest written in one go", function()
       seed_many("views", 5)
       seed_many("clones", 5)
@@ -875,19 +911,53 @@ describe("digest", function()
   end)
 
   describe(":GithubStats digest", function()
-    it("rebuilds every tracked repository and says what it did", function()
-      seed(REPO)
+    ---Collect what the command reports, and load it afresh.
+    ---@return { message: string, level: string }[] notices
+    ---@return table command
+    local function load_command()
       local notices = {}
       config.notify = function(message, level)
         notices[#notices + 1] = { message = message, level = level }
       end
       package.loaded["github_stats.bindings.usrcmds.digest"] = nil
+      return notices, require("github_stats.bindings.usrcmds.digest")
+    end
 
-      require("github_stats.bindings.usrcmds.digest").execute({})
+    ---@param notices table[]
+    ---@param count integer
+    local function wait_for_notices(notices, count)
+      vim.wait(5000, function()
+        return #notices >= count
+      end, 5)
+    end
+
+    it("rebuilds every tracked repository and says what it did", function()
+      seed(REPO)
+      local notices, command = load_command()
+
+      command.execute({})
+      wait_for_notices(notices, 1)
 
       assert.equals(1, vim.fn.filereadable(digest.digest_file(REPO)))
       assert.equals(1, #notices)
       assert.is_truthy(notices[1].message:find("1 written, 0 unchanged, 1 without history", 1, true))
+      package.loaded["github_stats.bindings.usrcmds.digest"] = nil
+    end)
+
+    it("reports what was raised on the way, after the counts", function()
+      seed(REPO)
+      digest.write_root = function()
+        error("boom")
+      end
+      local notices, command = load_command()
+
+      command.execute({})
+      wait_for_notices(notices, 2)
+
+      assert.equals(2, #notices)
+      assert.is_truthy(notices[1].message:find("1 written", 1, true))
+      assert.equals("error", notices[2].level)
+      assert.is_truthy(notices[2].message:find("boom", 1, true))
       package.loaded["github_stats.bindings.usrcmds.digest"] = nil
     end)
   end)

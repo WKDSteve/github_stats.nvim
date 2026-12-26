@@ -828,8 +828,9 @@ than it; this command is for the case those miss — chiefly a sync from your
 other machine, whose history the local digest has not caught up with yet.
 Digests whose content did not change are left untouched.
 
-Reports how many digests were written, left unchanged, or skipped for lack
-of history, and the directory they went to.
+The work runs in short steps, so the editor stays usable. When it is done, the
+command reports how many digests were written, left unchanged, or skipped for
+lack of history, and the directory they went to.
 
 ### Arguments:
 None.

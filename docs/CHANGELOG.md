@@ -63,6 +63,8 @@ documented as part of the features they affect in
   of the background cycle and after a sync (26 repositories: 3 s when the files were not in the system's cache yet), and
   after a fetch one repository at a time (up to 0.3 s each). Both now give the editor back about every 10 ms
   (`slice.lua`); the longest a key had to wait is 42 ms.
+- **`:GithubStats digest` no longer freezes the editor**: it rebuilds in the same short steps and reports the counts
+  when it is done (before: one halt, 1.4 to 1.7 s in a trial with 40 repositories).
 - **Retention no longer loses days that arrive from outside** (a sync, a second Neovim): the history is read from disk
   before its files are deleted, a file that arrives meanwhile is kept, and the finished number of a day replaces the
   unfinished one in the archive. Days past the 1000th of the archive are counted.

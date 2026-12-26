@@ -677,7 +677,8 @@ end
 ---Write the digests of `repos` inside a `slice` job, then `root.json`. What one repository raised is kept in
 ---`M.last_error` and does not stop the others.
 ---@param repos string[]
----@return nil
+---@return GHStats.Digest.WriteResult result
+---@return string? failure # What was raised, if anything was
 local function write_in_steps(repos)
   ---@type GHStats.Digest.WriteResult
   local result = { written = {}, unchanged = {}, skipped = {}, errors = {} }
@@ -705,6 +706,7 @@ local function write_in_steps(repos)
   end
   M.last_result = result
   M.last_error = failure
+  return result, failure
 end
 
 ---@internal
@@ -735,6 +737,27 @@ function M.refresh_if_stale()
       publish()
     end
   end, record_error)
+end
+
+---`M.write_all` in short steps (`github_stats.slice`), for a caller the user waits for: returns at once and
+---never raises. `on_done` runs on a later turn of the event loop, outside the job, once everything is written.
+---@param on_done fun(result: GHStats.Digest.WriteResult, failure: string?) `failure`: what was raised, if anything
+---@return nil
+function M.write_all_later(on_done)
+  ---@param result GHStats.Digest.WriteResult
+  ---@param failure string?
+  local function done(result, failure)
+    vim.schedule(function()
+      on_done(result, failure)
+    end)
+  end
+
+  slice.run(function()
+    done(write_in_steps(config.get_repos()))
+  end, function(err)
+    record_error(err)
+    done({ written = {}, unchanged = {}, skipped = {}, errors = {} }, tostring(err))
+  end)
 end
 
 ---Write the digests of `repos` on later turns of the event loop, and never raise.

@@ -625,8 +625,9 @@ the dashboard subcommand.
     Rebuilds, now, the per-repository digest that other programs read
     (see |github_stats-digest|). It is written automatically after every
     fetch and whenever the synced history is newer than it; use this after
-    a sync from your other machine. Reports how many digests were written,
-    were unchanged, or had no history, and where they went.
+    a sync from your other machine. The work runs in short steps, so the
+    editor stays usable; when it is done the command reports how many digests
+    were written, were unchanged, or had no history, and where they went.
 
     Examples:~
         :GithubStats digest

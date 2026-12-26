@@ -155,7 +155,7 @@ built by copying named fields, so nothing else from the plugin's configuration
 |---|---|
 | After a fetch (`:GithubStats fetch`, the background cycle, the dashboard's refresh keys) | The digests of the repositories that got data are rebuilt in the background, repository by repository and `root.json` last. The work gives the editor back about every 10 ms, also between two files of one repository's history. A failure never fails or slows the fetch. |
 | Every background cycle, first | If any tracked repository's digest is missing or was built from older history than is now on disk (the other machine fetched and the history synced), everything is rebuilt, in the same short steps. While nothing changed, the check is one `stat` per history folder and per digest file: a folder is listed and a digest decoded only after it changed, and what the check learnt is kept in `stale-memo.json` for the next session (deleting it only costs one full check). |
-| `:GithubStats digest` | Rebuild all now, and wait for the result. The answer to "the local digest lags after a sync". |
+| `:GithubStats digest` | Rebuild all now, in the same short steps; the counts are reported when it is done. The answer to "the local digest lags after a sync". |
 
 Rules for every write: **atomic** (a temp file in the same folder, then a rename —
 a reader never sees half a file; a stray `*.tmp` is not a digest), **only when
