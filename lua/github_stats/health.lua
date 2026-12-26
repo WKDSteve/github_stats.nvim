@@ -553,6 +553,10 @@ function M.check()
       end
     elseif status == "local" then
       health.ok("local mode: this Neovim fetches into its own folder")
+    elseif status == "interrupted" then
+      health.warn(("the setup of the data repository in %s was interrupted: fetching locally meanwhile"):format(current.dir), {
+        ":GithubStats setup finishes it, or sets the folder aside and starts over",
+      })
     -- Neither state needs the user to act (UI-57): the clone happens by itself, and until the guide has run the
     -- plugin fetches locally.
     elseif status == "clone" then

@@ -30,6 +30,9 @@ M.LIB_URL = "https://github.com/WKDSteve/lib.nvim.git"
 ---not a release. A new one is cut only when the collect path changes (docs/FEATURES/REMOTE.md, "Pinned code"); the
 ---setup guide offers to move an older workflow to it.
 M.COLLECT_REF = "collect-2026.11.14"
+---The file `remote.create` keeps in the `.git` of a new data repository until it is on GitHub. It stays when Neovim
+---quits or is killed in between.
+M.CREATING_MARKER = "github_stats-creating"
 
 ---@type GHStats.Storage|nil
 local current = nil
@@ -188,6 +191,14 @@ function M.resolve(opts, state)
     err
 end
 
+---Whether `dir` holds a data repository whose creation did not finish (or runs right now, in another Neovim). Only
+---the marker says so: a repository without an `origin` is not taken for one, that can be wanted.
+---@param dir string
+---@return boolean
+function M.unfinished(dir)
+  return (vim.uv or vim.loop).fs_lstat(dir .. "/.git/" .. M.CREATING_MARKER) ~= nil
+end
+
 ---@param s GHStats.Storage
 ---@return GHStats.StorageStatus
 function M.status(s)
@@ -195,7 +206,7 @@ function M.status(s)
     return "local"
   end
   if vim.fn.isdirectory(s.dir .. "/.git") == 1 then
-    return "ready"
+    return M.unfinished(s.dir) and "interrupted" or "ready"
   end
   if s.repo then
     return "clone"

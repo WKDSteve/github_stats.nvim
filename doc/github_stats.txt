@@ -398,6 +398,12 @@ the dashboard subcommand.
     GH_STATS_TOKEN and a first run. Resumes where it stopped. Opens by
     itself once on the first start. See |github_stats-remote-mode|.
 
+    A creation that a quit or a kill cut off leaves
+    .git/github_stats-creating in the folder, which then is not used as a
+    clone. Running the guide again pushes what is missing when the folder has
+    its origin, else it offers to rename the folder to <dir>.interrupted
+    (nothing is deleted) and starts over.
+
                                                        *:GithubStats-sync*
 :GithubStats sync
     Remote mode: commits and pushes a changed config.json, then pulls the

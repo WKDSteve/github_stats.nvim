@@ -113,9 +113,15 @@ local function gh_login()
 end
 
 ---@param repo string
----@return boolean
-local function repo_exists(repo)
-  return run({ "gh", "repo", "view", repo, "--json", "name" }, { timeout_ms = 30000 }).ok
+---@return boolean exists
+---@return boolean empty nothing was ever pushed to it
+local function look_up(repo)
+  local res = run({ "gh", "repo", "view", repo, "--json", "name,isEmpty" }, { timeout_ms = 30000 })
+  if not res.ok then
+    return false, false
+  end
+  local ok, doc = pcall(vim.json.decode, res.stdout)
+  return true, ok and type(doc) == "table" and doc.isEmpty == true
 end
 
 ---@param repo string
@@ -238,6 +244,60 @@ local function choose_tracked(login)
   return { repos = repos }
 end
 
+---Rename `dir` to the first free `<dir>.interrupted`, `<dir>.interrupted.2`, ...
+---@param dir string
+---@return string|nil aside where it is now
+---@return string|nil err
+local function set_aside(dir)
+  local uv = vim.uv or vim.loop
+  local target, n = dir .. ".interrupted", 1
+  while uv.fs_lstat(target) do
+    n = n + 1
+    target = ("%s.interrupted.%d"):format(dir, n)
+  end
+  local ok, err = uv.fs_rename(dir, target)
+  if not ok then
+    return nil, tostring(err)
+  end
+  return target, nil
+end
+
+---Before step 3: a creation that a quit or a kill cut off (`remote.unfinished`). One that got as far as the GitHub
+---repository (the folder has an `origin`) is finished; else the folder is set aside, if the user agrees, and step 3
+---starts over. Nothing is deleted.
+---@param dir string
+---@return boolean proceed
+local function recover(dir)
+  local create = require("github_stats.remote.create")
+  if create.has_origin(dir) then
+    local ok, err = create.finish(dir)
+    if not ok then
+      note({
+        "Finishing the interrupted setup of " .. dir .. " failed:",
+        "",
+        "  " .. tostring(err),
+        "",
+        "A rejected workflow file needs the 'workflow' scope (gh auth refresh -s workflow).",
+        "Then run :GithubStats setup again.",
+      })
+    end
+    return ok
+  end
+  local yes = M.ui.confirm({
+    question = ("The setup of %s was interrupted (or still runs in another Neovim). Set it aside and start over?"):format(dir),
+  })
+  if not yes then
+    return false
+  end
+  local aside, err = set_aside(dir)
+  if not aside then
+    note({ "Setting " .. dir .. " aside failed:", "", "  " .. tostring(err) })
+    return false
+  end
+  require("github_stats.config").notify(("[github-stats] The interrupted setup is kept in %s"):format(aside), "info")
+  return true
+end
+
 ---Step 3: clone the existing data repository or create a new one. Returns the storage now in use.
 ---@param s GHStats.Storage
 ---@param repo string
@@ -247,7 +307,17 @@ local function ensure_repository(s, repo, login)
   if vim.fn.isdirectory(s.dir .. "/.git") == 1 then
     return true
   end
-  if repo_exists(repo) then
+  local exists, empty = look_up(repo)
+  if empty then
+    -- A clone of it would have neither the workflow nor a config.json.
+    note({
+      repo .. " exists but is empty.",
+      "An interrupted setup can leave that behind: delete it on GitHub, or pick another name,",
+      "then run :GithubStats setup again.",
+    })
+    return false
+  end
+  if exists then
     local yes = M.ui.confirm({ question = ("%s exists. Clone it to %s?"):format(repo, s.dir) })
     if not yes then
       return false
@@ -297,7 +367,11 @@ local function ensure_repository(s, repo, login)
     config = tracked,
   })
   if not ok then
-    note({ "Creating " .. repo .. " failed:", "", "  " .. tostring(err) })
+    local lines = { "Creating " .. repo .. " failed:", "", "  " .. tostring(err) }
+    if remote.unfinished(s.dir) then
+      vim.list_extend(lines, { "", "Run :GithubStats setup again to finish it." })
+    end
+    note(lines)
     return false
   end
   if copied > 0 then
@@ -370,6 +444,11 @@ local function flow(opts)
     return
   end
 
+  -- Not by the status: a machine set to local reads "local" whatever the folder holds.
+  if remote.unfinished(s.dir) and not recover(s.dir) then
+    return
+  end
+
   local repo = s.repo or remote.repo_of(s)
   if not repo then
     local typed, cancelled = M.ui.input({
@@ -436,13 +515,15 @@ function M.open(opts)
   end)
 end
 
----Whether the guide should open by itself: remote mode by default, nothing decided on this machine yet, and a UI.
+---Whether the guide should open by itself: remote mode by default, nothing decided on this machine yet (or a setup
+---that was interrupted), and a UI.
 ---@param s GHStats.Storage
 ---@return boolean
 function M.should_auto_open(s)
+  local status = remote.status(s)
   return s.mode == "remote"
     and not s.explicit_mode
-    and remote.status(s) == "unset"
+    and (status == "unset" or status == "interrupted")
     and not s.deferred
     and #vim.api.nvim_list_uis() > 0
 end

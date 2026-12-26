@@ -43,6 +43,10 @@ documented as part of the features they affect in
   `"clones"` keeps it) and `top:` names the repository with the most views. Dashboard, `:GithubStats show … clones` and
   `summary clones` say that clones probably include CI checkouts. `summary` lists the busiest repository first.
 - **Retention deletes no referrers/paths snapshot** while one of them, or their history file, cannot be read.
+- **An interrupted setup is not taken for a clone**: quitting Neovim while the setup guide created the data repository
+  left a `.git` without a repository on GitHub that counted as ready. The folder now carries a marker until the push is
+  through; `:GithubStats setup` finishes it, or sets the folder aside and starts over. Nothing is deleted. The guide no
+  longer clones an empty repository.
 
 ### Security
 - **Referrers, paths and page titles are cleaned in one place** (`github_stats.foreign`), also in the digest: control

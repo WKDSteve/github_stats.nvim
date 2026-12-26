@@ -53,6 +53,21 @@ describe("remote", function()
     return nil
   end
 
+  -- The file a data repository carries until its creation is finished, spelled out: a renamed one would no longer
+  -- protect the folders an older version left.
+  local MARKER = "/.git/github_stats-creating"
+
+  ---A clone folder whose creation was cut off after `git init`.
+  local function leave_unfinished()
+    vim.fn.mkdir(tmp .. "/vault/.git", "p")
+    vim.fn.writefile({ "x" }, tmp .. "/vault" .. MARKER)
+  end
+
+  ---@return string the command line that asks the clone folder's own `.git` for its origin
+  local function own_origin()
+    return "git --git-dir=" .. tmp .. "/vault/.git remote get-url origin"
+  end
+
   before_each(function()
     for _, name in ipairs({
       "github_stats.remote",
@@ -184,6 +199,15 @@ describe("remote", function()
       assert.is_true(remote.active())
       remote.set_current(remote.resolve({ storage = "local" }, {}))
       assert.is_false(remote.active())
+    end)
+
+    it("does not take a folder whose creation was cut off for a clone, with or without a repository", function()
+      leave_unfinished()
+      for _, s in ipairs({ remote.resolve({}, {}), remote.resolve({}, { repo = "me/data" }) }) do
+        assert.equals("interrupted", remote.status(s))
+        remote.set_current(s)
+        assert.is_false(remote.active())
+      end
     end)
   end)
 
@@ -1027,6 +1051,37 @@ describe("remote", function()
       assert.truthy(vim.tbl_contains(gh.cmd, "--private"))
       assert.truthy(vim.tbl_contains(gh.cmd, "--push"))
       assert.is_not_nil(call_of("git -C " .. dir .. " commit"))
+      assert.is_nil(vim.uv.fs_stat(dir .. MARKER), "a finished repository carries no marker")
+    end)
+
+    it("marks the folder before git init, so a quit while gh runs leaves no clone that reads as ready", function()
+      local dir = tmp .. "/vault"
+      local marked_at_init
+      answer("git -C " .. dir .. " init", function()
+        marked_at_init = vim.uv.fs_stat(dir .. MARKER) ~= nil
+        vim.fn.mkdir(dir .. "/.git", "p")
+        return {}
+      end)
+      -- gh never answers: the editor is gone, nothing after it runs
+      local asked = false
+      proc.exec = function(cmd, opts, on_done)
+        if cmd[1] == "gh" then
+          asked = true
+          return
+        end
+        fake_exec(cmd, opts, on_done)
+      end
+      local returned = false
+      proc.flow(function()
+        require("github_stats.remote.create").create({ repo = "me/data", dir = dir })
+        returned = true
+      end)
+      proc.exec = fake_exec
+
+      assert.is_true(asked)
+      assert.is_false(returned)
+      assert.is_true(marked_at_init)
+      assert.equals("interrupted", remote.status(remote.resolve({}, {})))
     end)
 
     it("refuses a folder that already has files", function()
@@ -1049,7 +1104,7 @@ describe("remote", function()
         assert(vim.uv.fs_chmod(dir .. "/.git/objects/blob", 292)) -- 0444: git's objects are read-only
         return {}
       end)
-      answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer(own_origin(), { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
       answer("gh repo create", { ok = false, code = 1, stderr = "GraphQL: Name already exists" })
 
       local ok, err = require("github_stats.remote.create").create({ repo = "me/data", dir = dir, seed_dir = seed })
@@ -1064,7 +1119,7 @@ describe("remote", function()
     it("takes back only what it wrote: a file added or changed while gh ran stays", function()
       local dir = tmp .. "/vault"
       vim.fn.mkdir(dir, "p")
-      answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer(own_origin(), { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
       answer("gh repo create", function()
         vim.fn.mkdir(dir .. "/.git", "p")
         vim.fn.writefile({ "mine" }, dir .. "/.github/notes.txt")
@@ -1085,7 +1140,7 @@ describe("remote", function()
     it("leaves an empty folder that was there before", function()
       local dir = tmp .. "/vault"
       vim.fn.mkdir(dir, "p")
-      answer("git -C " .. dir .. " remote get-url", { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer(own_origin(), { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
       answer("gh repo create", { ok = false, code = 1, stderr = "HTTP 401" })
 
       assert.is_false((require("github_stats.remote.create").create({ repo = "me/data", dir = dir })))
@@ -1096,12 +1151,14 @@ describe("remote", function()
 
     it("keeps the folder when only the push failed: the repository exists", function()
       local dir = tmp .. "/vault"
-      answer("git -C " .. dir .. " remote get-url", { stdout = "https://github.com/me/data.git" })
+      answer(own_origin(), { stdout = "https://github.com/me/data.git" })
       answer("gh repo create", { ok = false, code = 1, stderr = "failed to push" })
 
       assert.is_false((require("github_stats.remote.create").create({ repo = "me/data", dir = dir })))
 
       assert.equals(1, vim.fn.filereadable(dir .. "/config.json"))
+      -- not pushed, so not in use yet: the guide finishes it
+      assert.equals("interrupted", remote.status(remote.resolve({}, {})))
     end)
   end)
 
@@ -1243,6 +1300,71 @@ describe("remote", function()
       assert.is_nil(call_of("gh repo create"))
     end)
 
+    it("finishes an interrupted setup whose folder has its origin: push, never forced", function()
+      leave_unfinished()
+      answer(own_origin(), { stdout = "https://github.com/me/data.git" })
+      answer("git -C " .. tmp .. "/vault remote get-url origin", { stdout = "https://github.com/me/data.git" })
+      answer("gh secret list", { stdout = '[{"name":"GH_STATS_TOKEN"}]' })
+      picks = { 1, false }
+      wizard.open()
+
+      local push = assert(call_of("git -C " .. tmp .. "/vault push"))
+      assert.equals("git -C " .. tmp .. "/vault push --quiet -u origin main", line(push.cmd))
+      assert.is_nil(call_of("gh repo create"))
+      assert.equals(0, vim.fn.filereadable(tmp .. "/vault" .. MARKER))
+      assert.equals("me/data", remote.read_state().repo)
+    end)
+
+    it("keeps the marker when that push fails, and remembers nothing", function()
+      leave_unfinished()
+      answer(own_origin(), { stdout = "https://github.com/me/data.git" })
+      answer("git -C " .. tmp .. "/vault push", { ok = false, code = 1, stderr = "remote rejected" })
+      picks = { 1 }
+      wizard.open()
+
+      assert.equals(1, vim.fn.filereadable(tmp .. "/vault" .. MARKER))
+      assert.is_nil(remote.read_state().repo)
+      assert.matches("remote rejected", notes[#notes])
+    end)
+
+    it("sets an interrupted setup without an origin aside, deletes nothing, and creates anew", function()
+      leave_unfinished()
+      vim.fn.writefile({ "mine" }, tmp .. "/vault/notes.txt")
+      vim.fn.mkdir(tmp .. "/vault.interrupted", "p") -- from an earlier time: not to be touched
+      answer(own_origin(), { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      answer("gh repo view", { ok = false, code = 1, stderr = "not found" })
+      picks = { 1, true, 1, true, "I set it myself" }
+      wizard.open()
+
+      assert.same({ "mine" }, vim.fn.readfile(tmp .. "/vault.interrupted.2/notes.txt"))
+      assert.equals(1, vim.fn.filereadable(tmp .. "/vault.interrupted.2" .. MARKER))
+      assert.same({}, vim.fn.readdir(tmp .. "/vault.interrupted"))
+      assert.is_not_nil(call_of("gh repo create me/" .. remote.DEFAULT_REPO_NAME))
+      assert.equals("ready", remote.status(remote.resolve({}, nil)))
+    end)
+
+    it("leaves an interrupted setup where it is when the user says no, also on a machine set to local", function()
+      leave_unfinished()
+      remote.set_current(remote.resolve({}, { mode = "local" }))
+      answer(own_origin(), { ok = false, code = 2, stderr = "error: No such remote 'origin'" })
+      picks = { 1, false }
+      wizard.open()
+
+      assert.matches("was interrupted", questions[#questions])
+      assert.equals(1, vim.fn.filereadable(tmp .. "/vault" .. MARKER))
+      assert.is_nil(call_of("gh repo create"))
+      assert.is_nil(remote.read_state().repo)
+    end)
+
+    it("does not clone an empty repository", function()
+      answer("gh repo view", { stdout = '{"isEmpty":true,"name":"data"}' })
+      picks = { 1, true }
+      wizard.open()
+
+      assert.is_nil(call_of("gh repo clone"))
+      assert.matches("exists but is empty", notes[#notes])
+    end)
+
     it("offers to move an older workflow pin, and leaves it when declined", function()
       vim.fn.mkdir(tmp .. "/vault/.git", "p")
       vim.fn.mkdir(tmp .. "/vault/.github/workflows", "p")
@@ -1297,10 +1419,13 @@ describe("remote", function()
         return { {} }
       end
       local unset = wizard.should_auto_open(s)
+      leave_unfinished()
+      local interrupted = wizard.should_auto_open(remote.resolve({}, { repo = "me/data" }))
       local explicit = wizard.should_auto_open(remote.resolve({ storage = "remote" }, {}))
       local deferred = wizard.should_auto_open(remote.resolve({}, { deferred = true }))
       vim.api.nvim_list_uis = real_uis
       assert.is_true(unset)
+      assert.is_true(interrupted)
       assert.is_false(explicit)
       assert.is_false(deferred)
     end)

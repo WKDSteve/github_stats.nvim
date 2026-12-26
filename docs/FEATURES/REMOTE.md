@@ -67,7 +67,7 @@ it again resumes where it stopped.
 2. **The GitHub CLI.** Remote mode creates and reads the data repository with `gh`.
    Not installed or not logged in: the guide says how (`gh auth login`) and stops.
 3. **The data repository** (default `<you>/github-stats-vault`).
-   - It exists (you set it up on another machine): it is cloned.
+   - It exists (you set it up on another machine): it is cloned. An empty one is not: the guide says so and stops.
    - It does not: it is created **private**, with the workflow, a README and your
      `config.json`. If this machine already has a local history, the guide offers to
      take it over, so nothing collected so far is lost. Without one it asks what the
@@ -83,6 +83,25 @@ The token needs to read the traffic of the tracked repositories: a classic token
 the `repo` scope, or a fine-grained token with "Administration: read" on them.
 A fine-grained token covers one owner; tracking repositories of two owners takes a
 classic token.
+
+### An interrupted setup
+
+While the guide creates the data repository, the folder carries
+`.git/github_stats-creating`; the file goes once everything is on GitHub. If Neovim quits
+or is killed in between, or the push fails, the file stays and the folder is not used as a
+clone: the plugin keeps fetching locally, `:checkhealth github_stats` says so, and the
+guide may open by itself again. `:GithubStats setup` then:
+
+- **the folder has its `origin`** (the repository on GitHub was made): pushes what is
+  missing (never forced) and goes on;
+- **it has none**: asks, renames the folder to `<dir>.interrupted` (nothing is deleted)
+  and starts over. Delete the old folder once you no longer need it. If the repository was
+  made on GitHub but is still empty, the guide asks you to delete it there or to pick
+  another name. Do not confirm while a setup still runs in another Neovim.
+
+A repository without `origin` but without that file is left alone. A folder half made by a
+version before the file existed looks like any clone: move it away by hand, then run
+`:GithubStats setup`.
 
 ## Day to day in remote mode
 

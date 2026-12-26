@@ -4,7 +4,8 @@
 -- github_stats/remote/init.lua
 ---@alias GHStats.StorageMode "remote"|"local"
 
----@alias GHStats.StorageStatus "local"|"ready"|"clone"|"unset"
+---"interrupted": the folder holds a data repository whose creation did not finish.
+---@alias GHStats.StorageStatus "local"|"ready"|"interrupted"|"clone"|"unset"
 
 ---What `setup()` takes as `storage`: the mode alone, or a table.
 ---@class GHStats.StorageOptions

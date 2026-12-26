@@ -202,25 +202,28 @@ local function written_files(dir)
   local written = { files = {}, dirs = {} }
   for _, entry in ipairs(entries(dir)) do
     local name, kind = entry.name, entry.kind
-    if kind == "directory" then
-      written.dirs[#written.dirs + 1] = name
-    else
-      written.files[name] = file_state(dir .. "/" .. name)
+    -- `.git` is taken back as a whole, not file by file.
+    if name:match("^[^/]+") ~= ".git" then
+      if kind == "directory" then
+        written.dirs[#written.dirs + 1] = name
+      else
+        written.files[name] = file_state(dir .. "/" .. name)
+      end
     end
   end
   table.sort(written.dirs)
   return written
 end
 
----Take back what `create` made in `dir`: the `.git` of its `git init`, the files it wrote and the folders that are empty
----then. Never the whole folder at once: creating the repository on GitHub takes seconds in which the editor goes on, and
----a file that was added or changed meanwhile is the user's.
+---Take back what `create` made in `dir`: the files it wrote, the folders that are empty then and its `.git`. Never the
+---whole folder at once: creating the repository on GitHub takes seconds in which the editor goes on, and a file that
+---was added or changed meanwhile is the user's. `.git` goes after the files: until then its marker says that the
+---folder is unfinished.
 ---@param dir string
 ---@param written GHStats.Remote.Written
 ---@param existed boolean the (empty) folder was there before
 ---@return nil
 local function take_back(dir, written, existed)
-  vim.fn.delete(dir .. "/.git", "rf")
   for name, state in pairs(written.files) do
     if vim.deep_equal(file_state(dir .. "/" .. name), state) then
       os.remove(dir .. "/" .. name)
@@ -230,12 +233,47 @@ local function take_back(dir, written, existed)
   for i = #written.dirs, 1, -1 do
     vim.fn.delete(dir .. "/" .. written.dirs[i], "d")
   end
+  vim.fn.delete(dir .. "/.git", "rf")
   if not existed then
     vim.fn.delete(dir, "d")
   end
 end
 
----Create the data repository: files, first commit, private GitHub repository, push.
+---Whether the `.git` of `dir` itself has an `origin`. `--git-dir`, not `-C`: from a `.git` that is not a repository
+---yet, git would go on to a repository further up and answer with that one's.
+---@param dir string
+---@return boolean
+function M.has_origin(dir)
+  return proc.run({ "git", "--git-dir=" .. dir .. "/.git", "remote", "get-url", "origin" }).ok
+end
+
+---Remove the marker: the data repository in `dir` is on GitHub.
+---@param dir string
+---@return boolean ok
+---@return string|nil err
+local function unmark(dir)
+  local ok, err = uv.fs_unlink(dir .. "/.git/" .. remote.CREATING_MARKER)
+  if not ok then
+    return false, ("removing the marker of %s failed: %s"):format(dir, tostring(err))
+  end
+  return true
+end
+
+---Finish a creation that was cut off after `gh` had made the repository (the folder has its `origin`): push, which
+---does nothing when everything arrived, and remove the marker. Never forced.
+---@param dir string
+---@return boolean ok
+---@return string|nil err
+function M.finish(dir)
+  local res = proc.run({ "git", "-C", dir, "push", "--quiet", "-u", "origin", "main" }, { timeout_ms = 600000 })
+  if not res.ok then
+    return false, "git push: " .. proc.reason(res)
+  end
+  return unmark(dir)
+end
+
+---Create the data repository: files, first commit, private GitHub repository, push. Until all of it is done the folder
+---carries `remote.CREATING_MARKER`, so one that a quit or a kill left half made is not taken for a clone.
 ---@param opts GHStats.Remote.CreateOpts
 ---@return boolean ok
 ---@return string|nil err
@@ -246,13 +284,27 @@ function M.create(opts)
   if existed and #vim.fn.readdir(dir) > 0 then
     return false, ("%s exists and is not empty"):format(dir), 0
   end
-  local ok, err, copied = M.scaffold(dir, opts)
-  if not ok then
-    return false, err, copied
+
+  -- Claim the folder before anything is written into it. `fs_mkdir` fails when a `.git` is there already.
+  vim.fn.mkdir(dir, "p")
+  local claimed, claim_err = uv.fs_mkdir(dir .. "/.git", 493) -- 0755
+  if not claimed then
+    return false, ("%s/.git cannot be made: %s"):format(dir, tostring(claim_err)), 0
   end
+  local marked, mark_err = write_file(
+    dir .. "/.git/" .. remote.CREATING_MARKER,
+    "github_stats.nvim: the creation of this data repository is not finished\n"
+  )
+  if not marked then
+    take_back(dir, { files = {}, dirs = {} }, existed)
+    return false, mark_err, 0
+  end
+
+  local ok, err, copied = M.scaffold(dir, opts)
   local written = written_files(dir)
-  if uv.fs_lstat(dir .. "/.git") then
-    return false, ("%s became a git repository meanwhile"):format(dir), copied
+  if not ok then
+    take_back(dir, written, existed)
+    return false, err, copied
   end
 
   local steps = {
@@ -277,16 +329,16 @@ function M.create(opts)
   for _, cmd in ipairs(steps) do
     local res = proc.run(cmd, { timeout_ms = 600000 })
     if not res.ok then
-      -- Without an origin the repository was not created. The folder must not stay: a `.git` in it reads as a clone
-      -- in use, so the plugin would stop fetching here and wait for a workflow that does not exist, and the guide
-      -- would skip this step. A history was copied into it, not moved.
-      if not proc.run({ "git", "-C", dir, "remote", "get-url", "origin" }).ok then
+      -- Without an origin the repository was not created, so the folder goes: a history was copied into it, not
+      -- moved. With one only the push is missing; the marker stays, and the guide finishes it.
+      if not M.has_origin(dir) then
         take_back(dir, written, existed)
       end
       return false, ("%s %s: %s"):format(cmd[1], cmd[cmd[1] == "git" and 4 or 2], proc.reason(res)), copied
     end
   end
-  return true, nil, copied
+  local done, done_err = unmark(dir)
+  return done, done_err, copied
 end
 
 return M
