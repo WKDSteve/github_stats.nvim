@@ -68,6 +68,11 @@ describe("remote", function()
     return "git --git-dir=" .. tmp .. "/vault/.git remote get-url origin"
   end
 
+  ---@return string the start of the push from the clone folder's own `.git`
+  local function own_push()
+    return "git --git-dir=" .. tmp .. "/vault/.git --work-tree=" .. tmp .. "/vault push"
+  end
+
   before_each(function()
     for _, name in ipairs({
       "github_stats.remote",
@@ -1308,8 +1313,8 @@ describe("remote", function()
       picks = { 1, false }
       wizard.open()
 
-      local push = assert(call_of("git -C " .. tmp .. "/vault push"))
-      assert.equals("git -C " .. tmp .. "/vault push --quiet -u origin main", line(push.cmd))
+      local push = assert(call_of(own_push()))
+      assert.equals(own_push() .. " --quiet -u origin main", line(push.cmd))
       assert.is_nil(call_of("gh repo create"))
       assert.equals(0, vim.fn.filereadable(tmp .. "/vault" .. MARKER))
       assert.equals("me/data", remote.read_state().repo)
@@ -1318,13 +1323,27 @@ describe("remote", function()
     it("keeps the marker when that push fails, and remembers nothing", function()
       leave_unfinished()
       answer(own_origin(), { stdout = "https://github.com/me/data.git" })
-      answer("git -C " .. tmp .. "/vault push", { ok = false, code = 1, stderr = "remote rejected" })
+      answer(own_push(), { ok = false, code = 1, stderr = "remote rejected" })
       picks = { 1 }
       wizard.open()
 
       assert.equals(1, vim.fn.filereadable(tmp .. "/vault" .. MARKER))
       assert.is_nil(remote.read_state().repo)
       assert.matches("remote rejected", notes[#notes])
+    end)
+
+    it("offers to set the folder aside when the push can never work, and deletes nothing", function()
+      leave_unfinished()
+      vim.fn.writefile({ "mine" }, tmp .. "/vault/notes.txt")
+      answer(own_origin(), { stdout = "https://github.com/me/data.git" })
+      answer(own_push(), { ok = false, code = 1, stderr = "repository not found" })
+      answer("gh repo view", { ok = false, code = 1, stderr = "not found" })
+      picks = { 1, true, 1, true, "I set it myself" }
+      wizard.open()
+
+      assert.same({ "mine" }, vim.fn.readfile(tmp .. "/vault.interrupted/notes.txt"))
+      assert.equals(1, vim.fn.filereadable(tmp .. "/vault.interrupted" .. MARKER))
+      assert.is_not_nil(call_of("gh repo create me/" .. remote.DEFAULT_REPO_NAME))
     end)
 
     it("sets an interrupted setup without an origin aside, deletes nothing, and creates anew", function()

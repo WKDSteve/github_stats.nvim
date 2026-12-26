@@ -265,7 +265,11 @@ end
 ---@return boolean ok
 ---@return string|nil err
 function M.finish(dir)
-  local res = proc.run({ "git", "-C", dir, "push", "--quiet", "-u", "origin", "main" }, { timeout_ms = 600000 })
+  -- `--git-dir`, as in `has_origin`: never a repository further up
+  local res = proc.run(
+    { "git", "--git-dir=" .. dir .. "/.git", "--work-tree=" .. dir, "push", "--quiet", "-u", "origin", "main" },
+    { timeout_ms = 600000 }
+  )
   if not res.ok then
     return false, "git push: " .. proc.reason(res)
   end

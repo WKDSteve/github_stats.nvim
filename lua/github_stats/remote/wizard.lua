@@ -263,12 +263,14 @@ local function set_aside(dir)
 end
 
 ---Before step 3: a creation that a quit or a kill cut off (`remote.unfinished`). One that got as far as the GitHub
----repository (the folder has an `origin`) is finished; else the folder is set aside, if the user agrees, and step 3
----starts over. Nothing is deleted.
+---repository (the folder has an `origin`) is finished; when that fails (it may never work again: the repository is
+---gone, or has moved on) or the creation got less far, the folder is set aside, if the user agrees, and step 3 starts
+---over. Nothing is deleted.
 ---@param dir string
 ---@return boolean proceed
 local function recover(dir)
   local create = require("github_stats.remote.create")
+  local question = ("The setup of %s was interrupted (or still runs in another Neovim). Set it aside and start over?"):format(dir)
   if create.has_origin(dir) then
     local ok, err = create.finish(dir)
     if not ok then
@@ -280,12 +282,12 @@ local function recover(dir)
         "A rejected workflow file needs the 'workflow' scope (gh auth refresh -s workflow).",
         "Then run :GithubStats setup again.",
       })
+    else
+      return true
     end
-    return ok
+    question = ("If this cannot be repaired: set %s aside (it is kept) and start over?"):format(dir)
   end
-  local yes = M.ui.confirm({
-    question = ("The setup of %s was interrupted (or still runs in another Neovim). Set it aside and start over?"):format(dir),
-  })
+  local yes = M.ui.confirm({ question = question })
   if not yes then
     return false
   end
