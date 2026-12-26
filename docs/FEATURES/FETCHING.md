@@ -82,8 +82,8 @@ watched user starts appearing without editing config. Only an entry GitHub
 marks `"private": false` counts as found. `watch_exclude` and
 `watch_forks = false` narrow what was found (`watch_filter.lua`) and never touch
 `repos`. A repo without push
-access simply never populates traffic data — GitHub's traffic API requires
-it.
+access never populates traffic data — GitHub's traffic API requires
+it — and its failed fetch is reported like any other.
 
 Listing pages at 100 repositories each, following at most
 `max_user_repo_pages` pages. Past that cap later repositories are **silently

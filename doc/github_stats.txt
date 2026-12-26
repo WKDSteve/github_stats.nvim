@@ -16,6 +16,8 @@ CONTENTS                                              *github_stats-contents*
    10. Date Presets ........................... |github_stats-date-presets|
    11. API .................................... |github_stats-api|
    12. Storage ................................ |github_stats-storage|
+       Command line ........................... |github_stats-cli|
+       Statusline ............................. |github_stats-statusline|
    13. Digest ................................. |github_stats-digest|
    14. Troubleshooting ........................ |github_stats-troubleshooting|
 
@@ -35,7 +37,7 @@ Features:~
   • Smart date defaults in commands
   • Time-range based analytics
   • ASCII visualizations (sparklines, charts)
-  • Export to CSV and Markdown
+  • Export to CSV, Markdown, and PDF
   • Period comparison (diff mode)
   • Async-first (no UI blocking)
   • Floating windows for results
@@ -51,7 +53,11 @@ REQUIREMENTS                                      *github_stats-requirements*
   does not have. |:checkhealth| reports an error when the installed
   lib.nvim is too old, and a warning when its client ignores the API
   response cap (`api_max_response_bytes`).
+• ui.nvim (required: `require("github_stats")` loads its `ui.contextmenu` and
+  `ui.kit` modules)
 • curl (for API requests)
+• git (remote mode, the default) and the GitHub CLI `gh`, logged in, for the
+  setup guide (not needed with `storage = "local"`)
 • GitHub Personal Access Token with `repo` permission
 
 Optional:~
@@ -67,7 +73,8 @@ Create token:~
 INSTALLATION                                      *github_stats-installation*
 
 When to use which:~
-    Default (lazy)        Minimal startup impact, loads on first command use
+    cmd = "GithubStats"    Loads on first command use; the background cycle
+                           and the setup guide then never start on their own
     lazy = false           Loads immediately at startup
     event = "VimEnter"      Loads after UI init (RECOMMENDED - matches the
                             plugin's own auto-fetch/dashboard auto-open timing)
@@ -76,7 +83,7 @@ With lazy.nvim (recommended):~
 >lua
     {
       "WKDSteve/github_stats.nvim",
-      dependencies = { "WKDSteve/lib.nvim" },
+      dependencies = { "WKDSteve/lib.nvim", "WKDSteve/ui.nvim" },
       event = "VimEnter",
       config = function()
         require("github_stats").setup({
@@ -90,7 +97,7 @@ With lazy.nvim (eager):~
 >lua
     {
       "WKDSteve/github_stats.nvim",
-      dependencies = { "WKDSteve/lib.nvim" },
+      dependencies = { "WKDSteve/lib.nvim", "WKDSteve/ui.nvim" },
       lazy = false,
       config = function()
         require("github_stats").setup({
@@ -104,7 +111,7 @@ With packer.nvim:~
 >lua
     use {
       "WKDSteve/github_stats.nvim",
-      requires = { "WKDSteve/lib.nvim" },
+      requires = { "WKDSteve/lib.nvim", "WKDSteve/ui.nvim" },
       config = function()
         require("github_stats").setup({
           repos = { "user/repo1", "user/repo2" },
@@ -276,8 +283,9 @@ storage                 Where the history lives, see
                         Type: "remote" | "local" | table
                         Default: "remote"
 
-notify_fetch            Say so when a manual fetch is skipped because the
-                        fetch interval has not elapsed.
+notify_fetch            Say so when `fetcher.manual_fetch(false)` (Lua API)
+                        is skipped because the fetch interval has not
+                        elapsed. |:GithubStats-fetch| asks instead.
                         Type: boolean
                         Default: true
 
@@ -345,9 +353,15 @@ Track every public repo of a GitHub user with one line:
 
 watch_users is re-resolved every background cycle (new repos show up
 automatically) and is additive to repos. Repos you lack push access to
-simply never populate data, silently. watch_exclude leaves some of them
-out, watch_forks = false all forks. In remote mode the workflow reads both
-keys: they take effect once it runs a collect-* tag that knows them.
+never populate data; their failed fetches are reported like any other.
+watch_exclude leaves some of them out, watch_forks = false all forks. In
+remote mode the workflow reads both keys: they take effect once it runs a
+collect-* tag that knows them.
+
+Renamed repositories: when a public repository is found under a new name with
+the same GitHub id, the history stored under the old name is read along
+(noted in data/repos.json). A `repos` entry with the old name keeps failing
+until you change it.
 
 Disable background fetching entirely:
 >lua
@@ -417,10 +431,13 @@ the dashboard subcommand.
 
     Optional: `force` - Ignores interval and forces immediate fetch
 
+    Without `force`, when `fetch_interval_hours` has not elapsed, the command
+    asks whether to fetch anyway.
+
     Autocompletion: `force`
 
     Examples:~
-        :GithubStats fetch           " Respects 24h interval
+        :GithubStats fetch           " Asks first within the interval
         :GithubStats fetch force     " Immediate fetch
 
                                                        *:GithubStats-show*
@@ -480,7 +497,8 @@ the dashboard subcommand.
 
                                                       *:GithubStats-paths*
 :GithubStats paths {repo} [limit]
-    Shows most visited paths in a repository.
+    Shows most visited paths in a repository. "(new)" marks one first seen
+    within the last 7 days.
 
     Parameters:~
         {repo}        Repository in "owner/repo" format
@@ -613,8 +631,8 @@ the dashboard subcommand.
 
     Autocompletion: `dry-run`
 
-    Governed by: retention.enabled, retention.cutoff_days (floor 14),
-    retention.prune_days
+    Governed by: retention.cutoff_days (floor 14), retention.prune_days.
+    `retention.enabled = false` only stops the automatic run.
 
     Examples:~
         :GithubStats compact dry-run
@@ -655,7 +673,9 @@ the dashboard subcommand.
     Checks:~
         • Configuration validity
         • Token access
-        • curl availability (cross-platform)
+        • Background cycle
+        • Dependencies (ui.nvim, lib.nvim, curl, pdfport.nvim)
+        • Dashboard options
         • Storage paths
         • Digest: options, writable directory, root.json, lag behind the history
         • API connectivity (with timeout)
@@ -675,16 +695,18 @@ Opening the Dashboard:~
 
 Dashboard Layout:~
 >
-    ┌─────────────────────────────────────────────────────────┐
-    │ GitHub Stats Dashboard            [?] Help  [q] Quit    │
-    ├─────────────────────────────────────────────────────────┤
-    │ Overall: 3 repos | 12,345 clones | 5,678 views         │
-    │ Last update: 2025-12-23 10:30:00                        │
-    ├─────────────────────────────────────────────────────────┤
-    │ ▶ username/repo1                  ⬆ +15% ↗             │
-    │   Clones: 1,234 | Views: 5,678 | Referrers: 45         │
-    │   ▂▃▅▇█▇▅▃▂▁▂▃▅▇█▇▅▃▂▁                                  │
-    └─────────────────────────────────────────────────────────┘
+    ╔════════════════════════════════════════════════════════════════════════╗
+    ║       GitHub Stats Dashboard  (clones probably include CI checkouts)   ║
+    ║  3 repos  12,345 clones  5,678 views  top:user/repo1                   ║
+    ║  Sort:views   Range:30d (2025-11-24 -> 2025-12-23, 30d)  Trend:7d/7d   ║
+    ║  s:sort t:range T:custom m:max R:refresh-all f:force ?:help q:quit     ║
+    ╚════════════════════════════════════════════════════════════════════════╝
+    ▶ 1. user/repo1  ⬆ +15%  new: news.example
+      Clones:  1,234 total, 567 unique
+      Views:   5,678 total, 890 unique
+      Period:  2025-11-24 to 2025-12-23  ▂▃▅▇█▇▅▃▂▁
+      ──────────────────────────────────────────────────────────────────────
+<
 
 
 Key Bindings:~
@@ -803,16 +825,17 @@ Features:~
 
 Repository Cards:~
   Each repository is displayed with:
-  • Current statistics (clones, views, referrers)
-  • Trend indicator (↑↓ with percentage change)
-  • Mini sparkline showing recent activity
+  • Clones and views over the active range (total and unique)
+  • Trend indicator (⬆ ⬇ ⬌, clones) with percentage change
+  • "new: <referrer>" for a referrer first seen within the last 7 days
+  • Sparkline of daily clones
   • Selection indicator (▶) for current repository
 
 Overall Summary:~
   Displays aggregate statistics:
   • Total number of configured repositories
   • Combined clones and views across all repos
-  • Timestamp of last data refresh
+  • The repository with the most views
 
 Visual Indicators:~
   ⬆ +15%    Growing (positive trend)
@@ -972,13 +995,9 @@ Sparklines:~
   Unicode block characters (▁▂▃▄▅▆▇█) represent data points.
   Normalized to show relative values across the range.
 
-Bar Charts:~
-  Horizontal bars with numeric labels.
-  Useful for comparing multiple items (e.g., referrers, paths).
-
 Comparison Charts:~
-  Side-by-side sparklines for count vs uniques.
-  Shows both metrics in a single view.
+  Two stacked sparklines, total count and unique count of the clones
+  (|:GithubStats-chart| with "both").
 
 Example Output:~
 >
@@ -994,7 +1013,7 @@ Example Output:~
 ==============================================================================
 EXPORT                                                  *github_stats-export*
 
-The export module supports CSV and Markdown formats for external analysis
+The export module writes CSV, Markdown, and PDF for external analysis
 and documentation.
 
 CSV Format:~
@@ -1267,15 +1286,35 @@ Data Structure:~
     <clone> or <config_dir>/
     ├── config.json                    # User configuration (Option B)
     ├── last_fetch.json                # Interval tracking
+    ├── last_retention.json            # When the cleanup last ran
     └── data/
+        ├── repos.json                 # What the collector learnt about repos
         └── username_repo/
             ├── clones/
             │   ├── 2025-12-20T10-30-00.json
             │   └── 2025-12-21T10-30-00.json
             ├── views/
             ├── referrers/
-            └── paths/
+            ├── paths/
+            ├── _referrers.json        # First/last seen, kept after pruning
+            └── _paths.json
 <
+Aged-out clones/views days are kept in clones/_archive.json and
+views/_archive.json.
+
+Collecting without the editor~                        *github_stats-cli*
+`scripts/github_stats.lua` collects from a scheduler or CI, or prints what
+the history holds (`help` prints the usage):
+>sh
+    nvim --headless -u NONE -l scripts/github_stats.lua collect
+    nvim --headless -u NONE -l scripts/github_stats.lua report --format=json
+<
+It reads config.json, not the options given to `setup()`. Options and exit
+codes: docs/cli.md.
+
+Statusline~                                    *github_stats-statusline*
+`require("github_stats.statusline").status()` returns this week's views of the
+repository of the current buffer, or "". See docs/statusline.md.
 
 Custom Paths:~
 

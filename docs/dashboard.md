@@ -68,8 +68,8 @@ require("github_stats").setup({
 
 ### Scrolling (for many repositories)
 
-- `<C-d>`: Scroll down half page
-- `<C-u>`: Scroll up half page
+- `<C-d>`: Scroll down 10 lines (or by the count)
+- `<C-u>`: Scroll up 10 lines (or by the count)
 - `<C-f>`: Scroll down full page
 - `<C-b>`: Scroll up full page
 - `gg` / `G`: Jump to the first/last repository (`Ngg`/`NG` jumps to repository N)
@@ -306,7 +306,7 @@ rejected there as too aggressive — `0` is the only way to switch it off.
 |-----|--------|
 | `j` / `<Down>` | Navigate down |
 | `k` / `<Up>` | Navigate up |
-| `<C-d>` / `<C-u>` | Scroll half page (10 lines, or a given count) |
+| `<C-d>` / `<C-u>` | Scroll 10 lines (or a given count) |
 | `<C-f>` / `<C-b>` | Scroll full page (`N<C-f>` scrolls N pages) |
 | `gg` / `G` | Jump to first/last repository (`Ngg`/`NG`: repository N) |
 | `<Enter>` | Show detailed view |

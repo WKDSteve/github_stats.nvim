@@ -4,6 +4,7 @@
 -- The list follows docs/what-you-get.md, docs/FEATURES/ and ALL/manual-test-checklists/github_stats.md.
 -- Every functionality has a feature sheet; those that reach GitHub (`curl`, `gh`) talk to the stand-in
 -- fixtures/fake_github.lua instead (fixtures/redirect.lua), the data repository is a local bare repository.
+-- The one exception is ghs-live.sheet.lua: it asks the real GitHub API and runs only with --live and a token.
 return {
   {
     id = "github_stats.fetch",

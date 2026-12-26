@@ -69,7 +69,8 @@ username/repo/clones: GitHub API error: HTTP 404: Not Found
 
 #### Causes:
 - Repository name is incorrect
-- Repository was renamed or deleted
+- Repository was deleted (a renamed one answers with a redirect, HTTP 301: put the new name into `repos`;
+  the history under the old name is read along once the new name is known to be public)
 - Repository visibility changed
 - Typo in config.json
 
@@ -411,9 +412,8 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 ### Permission Denied
 
 #### Error Message:
-```
-[github-stats] Failed to write file: Permission denied
-```
+An export reports `Failed to write file: ...`; a fetch that cannot store its result lists the reason per repository
+and metric in `:GithubStats debug`.
 
 #### Solutions:
 
@@ -441,9 +441,7 @@ icacls "$env:LOCALAPPDATA\nvim\lua\plugins\github-stats"
 ### Disk Space
 
 #### Error Message:
-```
-[github-stats] Failed to save: No space left on device
-```
+As above, with the system's reason (`No space left on device`).
 
 #### Check Disk Space:
 
@@ -507,7 +505,7 @@ owner per fine-grained token).
 ### The workflow fails with exit code 1
 
 `collect` fetched, but some repository or metric failed (403 for a repository
-the token cannot read, 404 for a renamed one). What did arrive is still
+the token cannot read, 301 for a renamed one). What did arrive is still
 committed; the run log names the failing `owner/repo/metric`. Fix the list in
 `config.json` (then `:GithubStats sync`) or the token's access.
 

@@ -53,8 +53,8 @@ nothing to say, not to explain itself in a statusline.
 
 ## Two caches, for two different costs
 
-Resolving a directory to an `owner/repo` slug shells out to
-`git remote get-url`. That answer is keyed by directory and kept for the
+Resolving a directory to an `owner/repo` slug reads the remote from
+`.git/config`; `git` is started only where that file cannot say. That answer is keyed by directory and kept for the
 session — including the negative answer, so a directory that is not a
 GitHub repository is not re-shelled-out to on every redraw.
 

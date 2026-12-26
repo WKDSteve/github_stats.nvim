@@ -34,8 +34,8 @@ dashboard tonight without touching config. The trap: `watch_users` only
 gets you repos GitHub itself can see the traffic API for — a discovered repo
 you don't have push access to (an org repo where you're a read-only
 collaborator, for instance) will sit in the dashboard permanently showing
-"No Data", not an error. If a discovered entry never populates, that's
-expected, not a bug to chase with `:GithubStats debug`.
+"No Data", and its failed fetch is reported like any other (retried with
+growing distances). If that is the reason, leave it out with `watch_exclude`.
 
 Both lists merge (explicit `repos` first, then discovered, deduplicated) —
 `config.get_repos()` is the one place this happens, so fetcher, dashboard,
@@ -87,8 +87,8 @@ fetches at once. Without `force`, `:GithubStats fetch` asks first when the
 interval has not elapsed. The dashboard's `f` (selected repo) / `R` (all
 repos) keys bypass the interval through `fetcher.fetch_repo` /
 `fetcher.fetch_all(true, ...)`. Manual
-fetches (unlike background ones) report live progress through the optional
-`lib.nvim.progress` dependency if installed (`progress_style`) — useful
+fetches (unlike background ones) report live progress through
+`lib.nvim.progress` (`progress_style`) — useful
 signal on a dozen-plus repos where a full fetch is 4 API calls each and can
 run for a while with nothing on screen otherwise.
 

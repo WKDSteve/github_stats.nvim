@@ -389,6 +389,7 @@ Top Paths: username/repo
 ### Notes:
 - Data shows latest available snapshot from GitHub
 - Paths are tracked by GitHub for 14 days
+- `(new)` marks a path first seen within the last 7 days ([RETENTION.md](FEATURES/RETENTION.md))
 - Useful for understanding what content is most popular
 
 ### Use Cases:
@@ -950,7 +951,7 @@ Success! Sample data:
 
 3. **"GitHub API error: HTTP 404: Not Found"**
    - Repository name incorrect in configuration
-   - Repository was deleted or renamed
+   - Repository was deleted (a renamed one answers with HTTP 301 instead)
 
 4. **"GitHub API error: HTTP 403: ..." or "GitHub API rate limit exhausted"**
    - Token lacks `repo` permission

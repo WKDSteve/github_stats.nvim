@@ -24,15 +24,15 @@ See [Preparation](configurations/PREPARATION.md) for a full walkthrough of creat
 
 | Variant | Startup impact | Commands available | When to use |
 |---|---|---|---|
-| **Default (lazy)** | Minimal | On first use of a `:GithubStats` subcommand | Large config, many plugins |
+| **`cmd = "GithubStats"`** | Minimal | On first use of the command | Only if you never want anything to start on its own |
 | **`lazy = false`** | Loads immediately | Right from the start | Want the daily auto-fetch guaranteed from the first frame |
 | **`event = "VimEnter"`** | After UI init | After editor UI ready | **Recommended** — daily auto-fetch / dashboard auto-open timing, minimal startup impact |
 
 `event = "VimEnter"` is the point of the plugin: the background cycle has
 to be running for there to be any history to analyse later (in local mode it
-fetches, in remote mode it pulls what the workflow collected). A `cmd` trigger
-would mean it only ever runs on days you happened to open the dashboard, and
-the setup guide could not open by itself on the first start.
+fetches, in remote mode it pulls what the workflow collected). It starts on
+`VimEnter`, so with a `cmd` trigger (`setup()` runs after `VimEnter`) it does
+not start at all, and the setup guide cannot open by itself on the first start.
 
 Where the history lives is one more key, `storage` (default: remote, set up by
 the guide on the first start). See [Where the history lives](FEATURES/REMOTE.md):
