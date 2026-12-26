@@ -43,7 +43,7 @@ dashboard — they have their own commands, `:GithubStats referrers` and
 " Basic usage
 :GithubStats dashboard
 
-" Open with forced refresh (bang attaches to the verb, not the subcommand)
+" Open, then force a fetch (remote mode: pull); the bang attaches to the verb, not the subcommand
 :GithubStats! dashboard
 ```
 
@@ -133,7 +133,7 @@ range:
 ```
 
 It follows the time range like everything else, so switching to `max` gives
-all-time totals. No top repository is named while nothing has been cloned.
+all-time totals. No top repository is named while nothing has been viewed.
 
 ### Sparklines
 
@@ -205,7 +205,7 @@ Whatever range is active, the header's status line prints the window it
 actually resolved to:
 
 ```
-║  Sort:clones   Range:max (2025-03-04 -> 2026-08-22, 89 days)           ║
+║  Sort:clones  Range:max (2025-03-04 -> 2026-08-22, 172d)  Trend:7d/7d  ║
 ```
 
 With nothing fetched yet it reads `(no data)`.
@@ -246,6 +246,9 @@ previous range stays in effect.
   another window wrote
 - `R`: Force-fetch all repositories from the GitHub API (bypasses the fetch interval)
 - `f`: Force-fetch only the selected repository from the GitHub API (bypasses the fetch interval)
+
+In remote mode this machine never asks GitHub: `R`, `f` and the bang pull the data repository instead
+(`:GithubStats fetch` starts the workflow).
 
 ### Auto-Refresh
 
@@ -433,7 +436,7 @@ Initial render may be slow if no data is cached locally.
 
 #### Solutions:
 - Run `:GithubStats fetch` before opening dashboard
-- Enable auto-fetch on startup
+- Keep background fetching enabled (the default)
 - Use `auto_open = false` to prevent startup delay
 
 ---

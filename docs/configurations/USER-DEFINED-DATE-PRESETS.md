@@ -92,7 +92,8 @@ Available built-in presets:
 ```
 
 Every name in the table above works in `chart`, in `show` and at the
-dashboard's `T` prompt.
+dashboard's `T` prompt. Today is never part of a result (the day is still
+incomplete), so `today` on its own shows no data.
 
 ---
 
@@ -165,14 +166,17 @@ config.date_presets.custom.current_sprint = function()
   local now = os.time()
   local sprint_length = 14 * 86400  -- 14 days in seconds
 
-  -- Get Monday of current week
+  -- Get Monday of current week, at noon (so a DST change cannot shift the day)
   local date_info = os.date("*t", now)
   local wday = date_info.wday
   local days_since_monday = (wday == 1) and 6 or (wday - 2)
-  local monday = now - (days_since_monday * 86400)
+  local monday = os.time({ year = date_info.year, month = date_info.month, day = date_info.day, hour = 12 })
+    - (days_since_monday * 86400)
 
-  -- Calculate sprint start (aligned to sprint length)
-  local sprint_start = monday - (monday % sprint_length)
+  -- Align to the two-week cycle: any Monday a sprint started on
+  local anchor = os.time({ year = 2025, month = 1, day = 6, hour = 12 })
+  local weeks = math.floor((monday - anchor) / (7 * 86400) + 0.5)
+  local sprint_start = monday - (weeks % 2) * 7 * 86400
   local sprint_end = sprint_start + sprint_length - 86400
 
   return os.date("%Y-%m-%d", sprint_start), os.date("%Y-%m-%d", sprint_end)
@@ -180,8 +184,8 @@ end
 ```
 
 #### Result (if today is Monday, 2025-12-22):
-- Start: 2025-12-15 (Monday two weeks ago)
-- End: 2025-12-28 (Sunday this week)
+- Start: 2025-12-22 (a sprint starts this Monday, counted from the anchor 2025-01-06)
+- End: 2026-01-04 (the Sunday of the following week)
 
 **Usage:** as with `fiscal_year`.
 
@@ -288,7 +292,7 @@ config.date_presets.custom.my_preset = function() ... end
 
 ---
 
-### "Preset error: Unknown preset"
+### "Invalid date/range/preset" (`chart`) or "Invalid start_date ... or a known preset" (`show`)
 
 **Cause:** Preset name misspelled or config not saved.
 

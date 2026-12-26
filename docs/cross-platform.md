@@ -2,11 +2,10 @@
 
 ## curl detection
 
-`health.lua` does not shell out to probe for `curl` — it asks
-`lib.nvim.cross.executable`, which wraps `vim.fn.executable()` (memoized per
-name). Neovim already answers that question the same way on every platform,
-so there is no Windows/POSIX branch to get wrong, and every plugin in the
-collection gets the same answer.
+`health.lua` asks `lib.nvim.cross.executable` whether `curl` is there, which
+wraps `vim.fn.executable()` (memoized per name), and then runs `curl --version`
+to report the version. Neovim answers the first question the same way on every
+platform, so there is no Windows/POSIX branch to get wrong.
 
 Requests themselves go through `lib.nvim.net.curl`; `curl` still has to be on
 `PATH`, which is what the health check verifies.
@@ -24,7 +23,8 @@ The variable name is configurable via `token_env_var`; `token_source =
 
 ## Storage Locations
 
-Paths come from `stdpath("config")`, so they follow Neovim's own conventions:
+In local mode the paths come from `stdpath("config")`, so they follow Neovim's own conventions (in
+[remote mode](FEATURES/REMOTE.md), the default, the history is a clone under `stdpath("data")/github_stats.nvim-vault`):
 
 | Platform | Default config path |
 |----------|---------------------|

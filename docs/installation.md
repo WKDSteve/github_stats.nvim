@@ -16,7 +16,7 @@
   `git` otherwise. Not needed with `storage = "local"`.
 
 Optional: [pdfport.nvim](https://github.com/WKDSteve/pdfport.nvim) for
-`.pdf` export; it degrades to a no-op when absent.
+`.pdf` export; without it a `.pdf` export fails with a message.
 
 See [Preparation](configurations/PREPARATION.md) for a full walkthrough of creating a token, verifying `curl`, and testing token permissions.
 

@@ -1,6 +1,8 @@
 # Troubleshooting Guide
 
-This document explains common errors and how to resolve them.
+This document explains common errors and how to resolve them. The paths under `~/.config/nvim/...` are those of local
+mode; in [remote mode](FEATURES/REMOTE.md), the default, `config.json` and the history are in the clone of the data
+repository (`:checkhealth github_stats` names it).
 
 ## Table of Contents
 
@@ -48,10 +50,10 @@ Successful: 40 metrics
 Errors: 4
 
 Error Details:
-  • username/old-repo/clones: API Error: 404 Not Found
-  • username/old-repo/views: API Error: 404 Not Found
-  • username/private-repo/referrers: API Error: 403 Forbidden
-  • username/private-repo/paths: API Error: 403 Forbidden
+  • username/old-repo/clones: GitHub API error: HTTP 404: Not Found
+  • username/old-repo/views: GitHub API error: HTTP 404: Not Found
+  • username/private-repo/referrers: GitHub API error: HTTP 403: Must have push access to repository
+  • username/private-repo/paths: GitHub API error: HTTP 403: Must have push access to repository
 ```
 
 ---
@@ -62,7 +64,7 @@ Error Details:
 
 #### Error Message:
 ```
-username/repo/clones: API Error: 404 Not Found
+username/repo/clones: GitHub API error: HTTP 404: Not Found
 ```
 
 #### Causes:
@@ -73,7 +75,7 @@ username/repo/clones: API Error: 404 Not Found
 
 #### Solutions:
 1. Verify repository exists: https://github.com/username/repo
-2. Check exact name in GitHub (case-sensitive)
+2. Check the exact name on GitHub
 3. Update config.json:
    ```json
    {
@@ -90,7 +92,7 @@ username/repo/clones: API Error: 404 Not Found
 
 #### Error Message:
 ```
-username/repo/referrers: API Error: 403 Forbidden
+username/repo/referrers: GitHub API error: HTTP 403: Must have push access to repository
 ```
 
 #### Causes:
@@ -133,7 +135,7 @@ username/repo/referrers: API Error: 403 Forbidden
 
 #### Error Message:
 ```
-username/repo/views: API Error: 401 Unauthorized
+username/repo/views: GitHub API error: HTTP 401: Bad credentials
 ```
 
 #### Causes:
@@ -167,10 +169,8 @@ username/repo/views: API Error: 401 Unauthorized
 
 ### 4. Connection Timeout
 
-#### Error Message:
-```
-username/repo/clones: curl timeout after 30s
-```
+A request that gets no answer is cut after `api_timeout_ms` (default 15 seconds) and reported as an error of that
+repository and metric.
 
 #### Causes:
 - Network connectivity issues
@@ -205,7 +205,7 @@ export HTTPS_PROXY="http://proxy.example.com:8080"
 
 #### Error Message:
 ```
-username/repo/paths: Failed to parse JSON response
+username/repo/paths: GitHub API error: HTTP 200: invalid JSON response
 ```
 
 #### Causes:
@@ -234,12 +234,7 @@ username/repo/paths: Failed to parse JSON response
 ### Missing config.json
 
 #### Error Message:
-```
-[github-stats] Configuration error: File not found
-```
-
-#### Solution:
-Plugin creates it automatically, but you can create manually:
+A missing `config.json` is not an error: the plugin creates it with the defaults. To create one by hand:
 
 ```bash
 mkdir -p ~/.config/nvim/lua/plugins/github-stats
@@ -263,7 +258,7 @@ EOF
 
 #### Error Message:
 ```
-[github-stats] Failed to parse config JSON: Expected ','
+[github-stats] Configuration error: Failed to load config.json: ...
 ```
 
 #### Causes:
@@ -313,8 +308,10 @@ so it doubles as a validator.
 ### Repository Name Format
 
 #### Error Message:
+In `:checkhealth github_stats`:
+
 ```
-[github-stats] Invalid repo format: must be 'owner/repo'
+Invalid repo[1] 'myrepo': Must be in 'owner/repo' format
 ```
 
 #### Wrong Formats:
@@ -354,12 +351,8 @@ Allow GitHub domains:
 - `api.github.com`
 - Port: `443` (HTTPS)
 
-#### Windows Firewall:
-```powershell
-New-NetFirewallRule -DisplayName "GitHub API" `
-  -Direction Outbound -RemoteAddress api.github.com `
-  -Protocol TCP -RemotePort 443 -Action Allow
-```
+Windows Firewall lets outbound connections through by default; where a policy blocks them, ask whoever manages it
+(its rules take addresses, not host names).
 
 ---
 
@@ -386,7 +379,7 @@ $env:HTTPS_PROXY = "http://proxy.company.com:8080"
 
 #### Error Message:
 ```
-username/repo/clones: API Error: 403 rate limit exceeded
+username/repo/clones: GitHub API rate limit exhausted (HTTP 403); ...
 ```
 
 #### Check Rate Limit:
@@ -440,7 +433,7 @@ chmod 644 ~/.config/nvim/lua/plugins/github-stats/config.json
 whoami
 
 # Verify folder ownership
-icacls "%LOCALAPPDATA%\nvim\lua\plugins\github-stats"
+icacls "$env:LOCALAPPDATA\nvim\lua\plugins\github-stats"
 ```
 
 ---
@@ -466,7 +459,7 @@ Get-PSDrive C
 
 #### Storage Usage:
 - ~2KB per fetch per repository per metric
-- 4 metrics × 14 days × 11 repos = ~616KB
+- 4 metrics × 14 days × 11 repos = ~1.2MB
 - Growth is bounded by retention, not linear in time
 
 #### Cleanup Old Data:
@@ -650,8 +643,8 @@ Forces immediate fetch, useful for testing.
 ### View Raw Data
 
 ```bash
-# Show latest fetch for a repo
-cat ~/.config/nvim/lua/plugins/github-stats/data/username_repo/clones/*.json | tail -1
+# Show latest fetch for a repo (the file names are timestamps; `2*` leaves out _archive.json)
+cat "$(ls ~/.config/nvim/lua/plugins/github-stats/data/username_repo/clones/2*.json | tail -n 1)"
 
 # List all stored data
 find ~/.config/nvim/lua/plugins/github-stats/data/ -name "*.json"

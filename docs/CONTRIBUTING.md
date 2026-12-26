@@ -16,8 +16,9 @@ require("github_stats").setup({ repos = { "you/your-repo" } })
 ```
 
 You need a GitHub Personal Access Token with `repo` scope to exercise anything
-that talks to the API. `:GithubStats fetch force` is the one command that spends
-rate limit; everything else reads the local store.
+that talks to the API. Fetching (`:GithubStats fetch`, the dashboard's `R`/`f`,
+the background cycle), `:GithubStats debug` and `:checkhealth` send requests;
+the reports read the local store.
 
 ## Ground rules
 
@@ -41,10 +42,12 @@ rate limit; everything else reads the local store.
 
 | Path | Contains |
 | --- | --- |
-| `lua/github_stats/state/` | The local JSON store: read, write, archive, prune |
+| `lua/github_stats/storage.lua`, `retention.lua` | The local JSON store: read, write, archive, prune |
+| `lua/github_stats/remote/` | Remote mode: the data repository and the setup guide |
+| `lua/github_stats/state/` | UI state of the dashboard window |
 | `lua/github_stats/dashboard/` | The interactive dashboard and its keys |
 | `lua/github_stats/bindings/` | The `:GithubStats` route tree and completion |
-| `lua/github_stats/config/` | Defaults, token resolution, `setup()` validation |
+| `lua/github_stats/config/` | Defaults, token resolution, `config.json` and `setup()` merge |
 | `lua/github_stats/integrations/` | Soft-dependency bridges (context-menu entries) |
 | `lua/github_stats/health.lua` | `:checkhealth github_stats` |
 | `docs/` | Everything the README links to |
@@ -67,8 +70,8 @@ rate limit; everything else reads the local store.
 `TESTS/` is a busted-style suite, run with `scripts/test.sh`
 ([testing.nvim](https://github.com/WKDSteve/testing.nvim)), that runs
 against fixture data — no token, no network.
-[GitHub Actions](../.github/workflows/ci.yml) runs it on every push and PR to
-`main`.
+[GitHub Actions](../.github/workflows/ci.yml) runs it on every push to `main`
+or a `ci/**` branch, and on every pull request.
 
 ## Workflow
 

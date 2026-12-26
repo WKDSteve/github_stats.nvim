@@ -23,8 +23,10 @@ burst. A repository whose fetch fails to start (`curl` could not be spawned)
 is recorded as that repository's error and the queue moves on, so the fetch
 still completes. The dashboard's single-repository refresh is not queued. Without `force`, a fetch
 is skipped if the last one ran within `fetch_interval_hours`; `force`
-bypasses that check, and `notify_fetch` decides whether a skipped manual
-fetch says so ("Fetch interval not elapsed") or stays quiet.
+bypasses that check. `:GithubStats fetch` without `force` asks whether to
+fetch anyway; `notify_fetch` decides whether a skipped call of
+`fetcher.manual_fetch(false)` says so ("Fetch interval not elapsed") or stays
+quiet.
 Inside the interval, a repository **without any stored data** (just added to `repos`, or newly
 found through `watch_users`) is still fetched at once, with one info line naming it ("Fetching 1 new
 repository: owner/name"; shown in a background cycle too). Everything else keeps waiting for its
@@ -44,8 +46,8 @@ limit, 410, 451, or a redirect because it was renamed), each counts as failed on
 doubtful error among them makes the whole fetch an outage.
 `fetcher.last_fetch_summary` records per-repo/metric
 errors, surfaced by `:GithubStats debug`. Manual fetches report live
-progress through the optional [`lib.nvim.progress`](https://github.com/WKDSteve/lib.nvim)
-dependency (`progress_style`, no-op without lib.nvim installed) — the
+progress through [`lib.nvim.progress`](https://github.com/WKDSteve/lib.nvim)
+(`progress_style`) — the
 silent background cycle deliberately never uses it.
 
 ## Silent background fetch cycle
