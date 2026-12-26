@@ -136,7 +136,7 @@ Check `:GithubStats debug` for error details.
 Displays detailed statistics for a single repository and metric, including total counts, uniques, and daily breakdown in a floating window.
 
 ### Arguments:
-- `{repo}` – Repository identifier (`owner/repo`), must be configured
+- `{repo}` – Repository identifier (`owner/repo`); completion offers the configured ones, any repository with stored history works
 - `{metric}` – Either `clones` or `views`
 - `[start_date]` (optional) – Start date in ISO format (`YYYY-MM-DD`)
 - `[end_date]` (optional) – End date in ISO format (`YYYY-MM-DD`)
@@ -176,6 +176,7 @@ rejected — see
 Repository: username/repo
 Metric: clones
 Period: 2025-11-20 to 2025-12-20
+Note: clones probably include CI checkouts
 
 Total Count: 1,234
 Total Uniques: 567
@@ -189,10 +190,6 @@ Daily Breakdown:
   2025-12-20:    67 count,    23 uniques
 ```
 
-### Notifications:
-```
-[github-stats] No start_date specified, showing data from 2025-11-20 onwards
-```
 
 ### Error Messages:
 ```
@@ -226,6 +223,7 @@ Shows aggregated statistics across all configured repositories for the specified
 
 ### Behavior:
 - Queries all repositories in configuration
+- Lists them by total count, highest first
 - Shows complete available time range per repository
 - Displays errors for failed repositories (if any)
 - Results shown in floating window
@@ -243,6 +241,7 @@ Shows aggregated statistics across all configured repositories for the specified
 ```
 Summary: clones across all repositories
 ============================================================
+Note: clones probably include CI checkouts
 
 Repository: username/repo1
   Period: 2025-11-01 to 2025-12-20
@@ -415,7 +414,7 @@ Renders GitHub traffic data as ASCII sparklines or comparison charts. Provides v
 
 ### Arguments:
 - `{repo}` – Repository identifier (`owner/repo`)
-- `{metric}` – `clones`, `views`, or `both` (comparison)
+- `{metric}` – `clones`, `views`, or `both`. `both` compares the total count with the unique count of **clones** (it does not show views)
 - `[start_date|time_range]` (optional) – Either a start date (`YYYY-MM-DD`) **or** a relative time range
 - `[end_date]` (optional) – End date (`YYYY-MM-DD`); only after a start date, not after a time range
 
@@ -488,7 +487,7 @@ Period: 2025-11-20 to 2025-12-20 (30 days)
 ```
 
 ### Sparkline Characters:
-- `▁▂▃▄▅▆▇█` – Unicode block elements (8 levels)
+- `▁▂▃▄▅▆▇█` – Unicode block elements (8 levels) when `vim.g.have_nerd_font` is set, otherwise the ASCII ramp `.,-=+*#@`
 - Normalized to data range (min → `▁`, max → `█`)
 
 ### Navigation:
@@ -644,9 +643,9 @@ username/repo,2025-12-21,52,15,11,5
 ...
 ```
 
-Every summary export (single-repo or `all`, either metric) includes a
+Every `all` summary export (either metric) includes a
 **Highlights** section: the most cloned/viewed repository, the best calendar
-month, and the best single day. `all` + `both` produces one combined summary
+month, and the best single day; a single-repository report has none. `all` + `both` produces one combined summary
 with both clones and views highlights, instead of two separate reports.
 
 ### Notes:
@@ -708,7 +707,7 @@ Compares traffic metrics between two time periods, showing absolute values and p
 " Compare two years
 :GithubStats diff username/repo views 2024 2025
 
-" Compare Q4 2024 vs Q1 2025
+" Compare October 2024 with January 2025 (there are no quarter periods)
 :GithubStats diff username/repo clones 2024-10 2025-01
 
 " Using autocomplete
@@ -726,13 +725,13 @@ Period 1: 2025-01
   Total Count:   1,234
   Total Uniques: 567
   Days:          31
-  Avg/Day:       39 count, 18 uniques
+  Avg/Day:       40 count, 18 uniques
 
 Period 2: 2025-02
   Total Count:   1,423
   Total Uniques: 645
   Days:          28
-  Avg/Day:       50 count, 23 uniques
+  Avg/Day:       51 count, 23 uniques
 
 Changes:
 ──────────────────────────────────────────────────────────────────
@@ -754,14 +753,14 @@ Changes:
 - Infinite change: `+∞` (Period 1 had zero traffic)
 
 ### Notes:
-- Both periods must have data available
-- Comparison is fair even if periods have different lengths (uses Avg/Day)
+- A period without stored days counts as zero (`Days: 0`); there is no error for it
+- The percentage changes compare the **totals**, not the averages per day: for periods of different length
+  (February against January) read the `Avg/Day` lines
 - Useful for identifying trends and seasonal patterns
 
 ### Error Messages:
 ```
-[github-stats] Invalid period1: 2025-13 (must be YYYY-MM or YYYY)
-[github-stats] No data available for period: 2025-01
+[github-stats] Error: Invalid period1: ... Invalid period format: 2025-13 (expected YYYY-MM or YYYY)
 ```
 
 ### Related:
@@ -792,6 +791,8 @@ on demand.
 
 ### Arguments:
 - `dry-run` (optional) – Reports would-be archived/deleted counts and freed bytes without touching disk
+
+In remote mode only `dry-run` is available: the data repository's workflow compacts.
 
 ### Autocompletion:
 - `dry-run` keyword
@@ -879,7 +880,10 @@ None
    - Number of errors
    - Detailed error messages per repository/metric
 
-4. **API Connectivity Test**
+4. **Digest**
+   - Directory and outcome of the last digest write in this session
+
+5. **API Connectivity Test**
    - Tests first configured repository
    - Shows success/error message
    - Sample data on success
@@ -908,8 +912,13 @@ Successful: 18 metrics
 Errors: 2
 
 Error Details:
-  • username/old-repo/clones: API Error: 404 Not Found
-  • username/old-repo/views: API Error: 404 Not Found
+  • username/old-repo/clones: GitHub API error: HTTP 404: Not Found
+  • username/old-repo/views: GitHub API error: HTTP 404: Not Found
+
+Digest:
+------------------------------------------------------------
+Directory: ~/.local/share/nvim/github_stats.nvim
+Last write: 8 written, 0 unchanged, 0 without history, 0 error(s)
 
 Testing first repository...
 Repo: username/active-repo
@@ -930,19 +939,19 @@ Success! Sample data:
 
 ### Common Issues Revealed:
 
-1. **"Token: ERROR - GITHUB_TOKEN not set"**
+1. **"Token: ERROR - Environment variable GITHUB_TOKEN not set or empty"**
    - Token not configured
    - See [Configuration](configurations/PREPARATION.md#setting-up-token-access)
 
-2. **"API Error: 401 Unauthorized"**
+2. **"GitHub API error: HTTP 401: ..."**
    - Invalid or expired token
    - Regenerate token with `repo` permission
 
-3. **"API Error: 404 Not Found"**
+3. **"GitHub API error: HTTP 404: Not Found"**
    - Repository name incorrect in configuration
    - Repository was deleted or renamed
 
-4. **"API Error: 403 Forbidden"**
+4. **"GitHub API error: HTTP 403: ..." or "GitHub API rate limit exhausted"**
    - Token lacks `repo` permission
    - Rate limit exceeded (see [Rate Limit Check](configurations/PREPARATION.md#test-4-rate-limit-check))
 
@@ -965,8 +974,9 @@ Success! Sample data:
 
 Opens the interactive full-buffer traffic dashboard, listing every
 configured repository with per-repo clones, views, and a trend indicator.
-The bang (`:GithubStats! dashboard`) forces a refresh from the GitHub API
-before opening instead of rendering from cache — it attaches to the verb,
+The bang (`:GithubStats! dashboard`) opens the dashboard and then forces a
+fetch from the GitHub API, re-rendering when it is done (in remote mode it
+pulls the data repository instead) — it attaches to the verb,
 not the `dashboard` subcommand, since composer only supports one bang slot
 per command.
 
@@ -992,11 +1002,11 @@ separately.
 
 ### Weekly Report Generation
 ```vim
-" Export all repos to Markdown
-:GithubStats export all clones ~/reports/weekly_$(date +%Y%m%d).md
+" Export all repos to Markdown, the date in the file name
+:execute 'GithubStats export all clones ~/reports/weekly_' . strftime('%Y%m%d') . '.md'
 
-" Compare this week vs last week
-:GithubStats diff username/repo clones $(date -d "1 week ago" +%Y-%m) $(date +%Y-%m)
+" Compare two months (there are no week periods)
+:GithubStats diff username/repo clones 2025-11 2025-12
 ```
 
 ### Troubleshooting Workflow

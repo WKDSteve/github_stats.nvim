@@ -31,7 +31,7 @@ itself only retains 14 days of this data), default limit `10`.
 
 Renders a Unicode-block sparkline (`▁▂▃▄▅▆▇█`, 8 levels, normalized to the
 data's own min/max) for a single metric, or two stacked sparklines
-(count + uniques) for `both`. Shows max/avg/min/total alongside the chart.
+(count + uniques of **clones**) for `both`. Shows max/avg/min/total alongside the chart.
 Without `vim.g.have_nerd_font` the ramp falls back to ASCII (`.,-=+*#@`),
 resolved once per call so one row cannot mix the two sets.
 
@@ -48,6 +48,6 @@ rejected with an error.
 
 Compares two periods, each given as `YYYY-MM` (calendar month) or `YYYY`
 (calendar year), reporting total count/uniques, days with data, per-day
-averages, and percentage change. Uses average-per-day for the comparison so
-periods of different length remain a fair comparison; a zero-traffic
+averages, and percentage change. The percentages compare the totals, so for
+periods of different length read the per-day averages; a zero-traffic
 period1 reports `+∞` rather than dividing by zero.

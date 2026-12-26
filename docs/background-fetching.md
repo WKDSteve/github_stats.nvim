@@ -24,8 +24,9 @@ for the catalog entry, [FEATURES/FETCHING.md](FEATURES/FETCHING.md).
 registers a single `VimEnter` autocmd whose callback calls
 `require("github_stats.background").start()` (in remote mode with a known but
 not yet cloned data repository it clones first, then starts the cycle; with
-none known it may also open the setup guide once). This is the only place
-`background.lua` gets invoked from; nothing else in the plugin calls it.
+none known it may also open the setup guide once). The other caller is
+`require("github_stats").reload_storage()` (after a clone or a change of the
+storage mode), which stops and restarts the cycle.
 
 ## `M.start()`
 
@@ -40,12 +41,13 @@ function M.start()
     return                                        -- disabled outright
   end
 
-  vim.defer_fn(run_cycle, initial_delay_ms(cfg))  -- one deferred cycle
+  vim.defer_fn(function() run_cycle(true) end, initial_delay_ms(cfg))  -- one deferred cycle
+  -- (simplified: a cycle from before a stop() is dropped)
 
   timer = vim.uv.new_timer()                      -- then recurring cycles
   if timer then
     local interval_ms = poll_interval_ms(cfg)
-    timer:start(interval_ms, interval_ms, vim.schedule_wrap(run_cycle))
+    timer:start(interval_ms, interval_ms, vim.schedule_wrap(function() run_cycle(false) end))
   end
 end
 ```
@@ -100,6 +102,11 @@ there is no point checking less often than the thing being checked for. With
 
 ## `run_cycle()`
 
+The local-mode part, simplified: the real function also skips the first cycle
+without a UI, refreshes stale digests, records what it learnt about the
+repositories in `data/repos.json` (the traffic export reads it), and keeps the
+repositories tracked so far when a discovery fails.
+
 ```lua
 local function run_cycle()
   local cfg = config.get()
@@ -132,7 +139,8 @@ thing:
    one bad username cannot block the others (see
    [`repo_discovery.lua`](../lua/github_stats/repo_discovery.lua)).
 3. `config.set_discovered_repos(repo_names)` replaces the discovered-repos
-   cache in `config/init.lua`. `config.get_repos()` returns the deduped union
+   list in `config/init.lua` (before the first discovery of a session,
+   `config.get_repos()` takes the watched repositories from `data/repos.json`). `config.get_repos()` returns the deduped union
    of the static `repos` list and this cache (static list first, so its
    order is preserved) — this is the single place the merged repo list is
    computed; everything else (fetcher, dashboard, health, debug) just calls
@@ -164,7 +172,8 @@ end
 ```
 
 So: the "starting fetch" and "successfully fetched" info notifications are
-skipped when `background = true`, but the "N errors" warning is
+skipped when `background = true` (the line naming newly added repositories is
+shown in the background too), but the "N errors" warning is
 **unconditional** — it always fires when there were errors, in both
 background and explicit (`:GithubStats fetch`, dashboard `R`/`f`) calls. That
 warning still passes through `config.notify()`, so `notification_level =
@@ -182,8 +191,8 @@ Explicit user-triggered fetches always pass `background = false` (or omit
 
 ## `M.stop()`
 
-Not called from anywhere in production code — it exists for tests and for
-symmetry with `M.start()`. It stops and closes the `uv_timer_t` if one
+Called by `reload_storage()` before the cycle is restarted. It drops a deferred
+first cycle that has not run yet, stops and closes the `uv_timer_t` if one
 exists (guarding on `is_closing()`), then clears the upvalue so a later
 `M.start()` can create a fresh one.
 
@@ -200,7 +209,7 @@ exists (guarding on `is_closing()`), then clears the upvalue so a later
 - `vim.uv.new_timer()` can return `nil`; `start()` checks before calling
   `timer:start()`, so a failed allocation costs the recurring cycle but not
   the deferred first one.
-- The discovered-repos cache is **in-memory only**, not persisted to
-  `config.json` or disk. It is rebuilt from scratch on every cycle (including
-  the first one after a restart), by design, so it
-  never needs manual maintenance.
+- The discovered repositories are never written to `config.json`. The list is
+  rebuilt on every cycle; what was found is also noted in `data/repos.json`,
+  which fills the list until the first discovery after a restart, so none of
+  it needs manual maintenance.

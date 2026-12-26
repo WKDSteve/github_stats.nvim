@@ -123,7 +123,7 @@ setup guide and the workflow: [Where the history lives](../FEATURES/REMOTE.md).
 **Format:** `"owner/repository"`
 **Example:** `["username/repo1", "organization/repo2"]`
 
-List of individually tracked repositories. Repository names must match exactly as they appear on GitHub (case-sensitive). Works together with `watch_users` — both lists are merged.
+List of individually tracked repositories. Write names as GitHub shows them: GitHub answers in any case, but the plugin keys the stored history by the name as written. Works together with `watch_users` — both lists are merged.
 
 #### `watch_users`
 **Type:** `string[]`
@@ -556,14 +556,10 @@ Results in:
 ### Storage Size Estimation
 
 #### Per Repository:
-- ~2KB per data point (daily)
-- 4 metrics × 14 days = ~112KB per repository per 2 weeks
-- With history: ~1.5MB per repository per year
-
-#### Example Calculation:
-- 10 repositories
-- 1 year of daily data
-- ~15MB total storage
+- ~2KB per fetch file (one per fetch, repository and metric)
+- 4 metrics × 14 days = ~112KB per repository
+- [Retention](../FEATURES/RETENTION.md) keeps it there: older days are folded into one small archive file per metric
+  and old snapshots are deleted, so the store does not grow by the full file count year after year
 
 ---
 
@@ -573,7 +569,7 @@ Results in:
 
 1. **Lua Power**: Use functions, conditionals, environment detection
    ```lua
-   repos = vim.fn.system("git config github.repos"):split("\n")
+   repos = vim.split(vim.fn.system("git config github.repos"), "\n", { trimempty = true })
    ```
 
 2. **Single Source of Truth**: Everything in init.lua
@@ -623,10 +619,10 @@ uses, or run `:GithubStats setup` once per machine. See
 2. **In .gitignore:**
    ```gitignore
    # Don't sync fetch tracking
-   github-stats/last_fetch.json
+   lua/plugins/github-stats/last_fetch.json
 
    # Optional: Don't sync data if system-specific
-   # github-stats/data/
+   # lua/plugins/github-stats/data/
    ```
 
 3. **Result:**

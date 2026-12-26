@@ -29,9 +29,9 @@ Configure GitHub Stats directly in your Neovim init file using the `setup()` fun
     - [Run Healthcheck](#run-healthcheck)
     - [Debug Information](#debug-information)
     - [Common Issues](#common-issues)
-      - ["Configuration error: repos is required"](#configuration-error-repos-is-required)
-      - ["Token error: GITHUB_TOKEN not set"](#token-error-github_token-not-set)
-      - ["Invalid repo format: must be 'owner/repo'"](#invalid-repo-format-must-be-ownerrepo)
+      - ["No repositories configured"](#no-repositories-configured)
+      - ["Token error: Environment variable GITHUB_TOKEN not set or empty"](#token-error-environment-variable-github_token-not-set-or-empty)
+      - ["Invalid repo[1] '...': Must be in 'owner/repo' format"](#invalid-repo1--must-be-in-ownerrepo-format)
   - [Migration from Option B](#migration-from-option-b)
     - [Step 1: Read Current Config](#step-1-read-current-config)
     - [Step 2: Convert to Lua](#step-2-convert-to-lua)
@@ -198,13 +198,11 @@ require("github_stats").setup({
 })
 ```
 
-Requires [`lib.nvim`](https://github.com/WKDSteve/lib.nvim), which provides
-the indicator via its
+The indicator is drawn by the
 [`lib.nvim.progress`](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/progress/README.md)
-module. Without `lib.nvim` installed the option is silently a no-op and fetching
-behaves exactly as before.
+module of `lib.nvim`, a required dependency anyway.
 
-Only **manual** fetches (`:GithubStatsFetch`, the dashboard refresh keys) show an
+Only **manual** fetches (`:GithubStats fetch`, the dashboard's `R`) show an
 indicator — the silent background cycle never does, matching how it already
 suppresses its info notifications. The indicator is also delay-guarded: it only
 becomes visible after ~150ms, so a fast fetch never flashes any UI.
@@ -317,15 +315,12 @@ require("github_stats").setup({
 ```lua
 -- Automatically fetch stats for current Git repository
 local function get_git_remote()
-  local handle = io.popen("git remote get-url origin 2>/dev/null")
-  if not handle then return nil end
+  local result = vim.system({ "git", "remote", "get-url", "origin" }, { text = true }):wait()
+  if result.code ~= 0 then return nil end
 
-  local url = handle:read("*a")
-  handle:close()
-
-  -- Parse GitHub URL: git@github.com:username/repo.git
-  local repo = url:match("github%.com[:/](.+)%.git")
-  return repo
+  -- Parse GitHub URL: git@github.com:username/repo.git or https://github.com/username/repo
+  local repo = vim.trim(result.stdout):match("github%.com[:/](.+)$")
+  return repo and (repo:gsub("%.git$", ""))
 end
 
 local current_repo = get_git_remote()
@@ -384,7 +379,7 @@ After setup, verify configuration is loaded:
 :lua print(vim.inspect(require("github_stats").config.get()))
 ```
 
-#### Expected output:
+#### Expected output (excerpt; the table holds every option with its value):
 ```lua
 {
   repos = { "username/repo1", "username/repo2" },
@@ -422,9 +417,9 @@ Shows:
 
 ### Common Issues
 
-#### "Configuration error: repos is required"
+#### "No repositories configured"
 
-**Cause:** No repositories specified in setup, and no `watch_users` either
+**Cause:** No repositories specified in setup or `config.json`, and no `watch_users` either
 
 ##### Solution:
 ```lua
@@ -435,7 +430,7 @@ require("github_stats").setup({
 })
 ```
 
-#### "Token error: GITHUB_TOKEN not set"
+#### "Token error: Environment variable GITHUB_TOKEN not set or empty"
 
 **Cause:** Environment variable not set or accessible
 
@@ -455,9 +450,9 @@ require("github_stats").setup({
    })
    ```
 
-#### "Invalid repo format: must be 'owner/repo'"
+#### "Invalid repo[1] '...': Must be in 'owner/repo' format"
 
-**Cause:** Repository name format is incorrect
+**Cause:** Repository name format is incorrect (reported by `:checkhealth github_stats`)
 
 ##### Correct format:
 ```lua

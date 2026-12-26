@@ -8,15 +8,13 @@
 
 A full-buffer listing of every configured repository with per-repo clones,
 views, and a trend indicator, opened with `:GithubStats dashboard`. `!`
-(`:GithubStats! dashboard`) forces a refresh from the GitHub API before
-opening instead of rendering from cache — the bang binds to the verb, not the
-`dashboard` subcommand, so it's the only place in the command tree the bang
-appears.
+(`:GithubStats! dashboard`) opens the dashboard and then forces a fetch,
+re-rendering when it is done (in remote mode it pulls) — the bang binds to the
+verb, not the `dashboard` subcommand.
 
-`dashboard.close()` is the one teardown path, called by `q`/`<Esc>`, the
-force-refresh callback, and the bang's own re-open cycle alike; it runs
-through `cleanup_dashboard()`, which is also what the buffer-local
-`BufWipeout` autocmd triggers.
+`cleanup_dashboard()` is the one teardown path: `q`/`<Esc>` close the window,
+which wipes the buffer, and the buffer-local `BufWipeout` autocmd runs it.
+`dashboard.close()` calls the same function.
 
 ## Rendering: one source of truth for line height
 
@@ -77,11 +75,11 @@ The header is six lines (`render.M.HEADER_LINES = 6`): border, title, a
 totals line, the sort/range status line, a key-hint line, border. Its content
 width is `dashboard.header_width` (default `72`, which fits an 80-column
 terminal). The totals line sums clones and views across every configured
-repository over the active range and names the one with the most clones —
+repository over the active range and names the one with the most views —
 summed from the per-repository stats already computed for that render, so it
 costs no extra queries (`analytics.query_all_repos` would have re-read
 everything a second time to reach the same numbers). No top repository is
-named when nothing was cloned, since "top" would then only mean "sorts
+named when nothing was viewed, since "top" would then only mean "sorts
 first"; ties are broken by name so the line does not flicker between equal
 repositories from render to render. The hint line is built from the
 *effective* keybindings rather than hardcoded defaults, so a remapped or
@@ -174,7 +172,7 @@ that replaces it.
 
 ## Refreshing
 
-Three distinct refresh actions, all in `dashboard/actions.lua`:
+Three distinct refresh actions (in remote mode `f` and `R` pull the data repository instead of asking GitHub):
 
 - `r` (`refresh_selected`) — drop the storage read memo and re-render from
   disk, no API call. Since every other render is served from memory, this is

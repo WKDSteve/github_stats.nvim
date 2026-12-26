@@ -21,9 +21,9 @@ writability, dashboard config shape, *and* does a synchronous live API call
 (10s timeout) against your first configured repo — so a bad token or a
 mistyped repo name shows up as a specific `401`/`403`/`404` right away
 instead of as a silent "no data" dashboard entry later. `:GithubStats debug`
-is the companion for later — same checks, plus whatever
-`fetcher.last_fetch_summary` recorded from the most recent actual fetch, so
-reach for it after a fetch has already run, not before.
+is the companion for later — repository counts, token, its own API test, and
+whatever `fetcher.last_fetch_summary` recorded from the most recent actual
+fetch, so reach for it after a fetch has already run, not before.
 
 ## `repos` vs `watch_users` — pick the maintenance burden you want
 
@@ -59,10 +59,11 @@ numbers govern this and they are **not the same knob**:
   becomes due mid-session lands within the hour instead of waiting for the
   next restart.
 
-Practical effect: setting `fetch_interval_hours = 1` doesn't just fetch
-hourly, it also makes the poll check every minute (the `min(60, ...)` cap
-only bites above 60 minutes) — fine, but worth knowing before setting it
-very low across many repos and a tight token rate limit.
+Practical effect: from `fetch_interval_hours = 1` upwards the check stays
+hourly; only a value below 1 shortens it (`0.5` checks every 30 minutes).
+That is worth knowing before setting it very low across many repos and a
+tight token rate limit. All of this is local mode: in remote mode the timer
+pulls every `storage.pull_interval_minutes` instead.
 
 Background fetches are silent on success: `background = true` suppresses
 only the routine "starting fetch" / "successfully fetched" chatter, not the
@@ -82,9 +83,10 @@ The mechanics of both guards and both intervals are written out in
 :GithubStats fetch force
 ```
 
-is the only way to get fresh data on demand outside the dashboard's own `f`
-(selected repo) / `R` (all repos) keys, which do the same interval bypass
-through `fetcher.fetch_repo` / `fetcher.fetch_all(true, ...)`. Manual
+fetches at once. Without `force`, `:GithubStats fetch` asks first when the
+interval has not elapsed. The dashboard's `f` (selected repo) / `R` (all
+repos) keys bypass the interval through `fetcher.fetch_repo` /
+`fetcher.fetch_all(true, ...)`. Manual
 fetches (unlike background ones) report live progress through the optional
 `lib.nvim.progress` dependency if installed (`progress_style`) — useful
 signal on a dozen-plus repos where a full fetch is 4 API calls each and can
@@ -106,7 +108,7 @@ count).
 `t` cycles the dashboard's aggregation window through a fixed `7d → 30d →
 90d → max` list, and `m` jumps straight to `max` in one keypress. `max` is the
 longest span the locally stored data actually covers, and the header names the
-window it resolved to — `Range:max (2025-03-04 → 2026-08-22, 172 days)`, or
+window it resolved to — `Range:max (2025-03-04 -> 2026-08-22, 172d)`, or
 `(no data)` when nothing is stored. `max` and `all` filter identically; `all`
 is still accepted from `setup()` and the `T` prompt, `max` is the label the
 cycle produces. Both cycles take a count (`Nt`, `Ns`), taken modulo the cycle
@@ -137,9 +139,9 @@ Worth knowing when comparing a `3m` figure against one you wrote down earlier.
 
 The header answers the question the list cannot: *how is this going overall?*
 Its second line carries clones and views summed over the active range plus the
-repository with the most clones — summed from the per-repository stats already
+repository with the most views — summed from the per-repository stats already
 computed for that render, so it costs nothing. No top repository is named while
-nothing has been cloned, because "top" would then only mean "sorts first".
+nothing has been viewed, because "top" would then only mean "sorts first".
 
 Each entry's `Period:` line ends with a sparkline of daily clones over the
 range, which is the fastest way to tell a steady trickle from one spike — the
@@ -202,13 +204,12 @@ an assumed fallback.
 ## `diff` for reporting, `chart both` for spotting it first
 
 The realistic order for "did something change" is: `chart {repo} both` to
-eyeball count vs. uniques trend lines together, then `diff {repo} {metric}
+eyeball the clone count against the unique count, then `diff {repo} {metric}
 {period1} {period2}` once you already know which two months/years you want
-numbers for. `diff` compares by average-per-day specifically so a 28-day
-February and a 31-day January are still a fair comparison — don't
-hand-adjust for period length before calling it, the command already does
-that. A zero-traffic `period1` reports `+∞`, not an error — expected for a
-repo's very first active month.
+numbers for. The percentages `diff` reports compare the totals, so for a
+28-day February against a 31-day January read the `Avg/Day` lines, which it
+prints for both periods. A zero-traffic `period1` reports `+∞`, not an
+error — expected for a repo's very first active month.
 
 ## Config precedence: defaults < `config.json` < `setup()`
 

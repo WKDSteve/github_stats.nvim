@@ -35,7 +35,7 @@ Ensure you have the following before proceeding:
 
 4. **List of repositories to monitor**
    - Format: `owner/repository` (e.g., `username/my-repo`)
-   - Note: Repository names are case-sensitive
+   - Note: write the name as GitHub shows it
 
 ---
 
@@ -286,11 +286,10 @@ organization/shared-repo
 - `username/repo.git` (includes .git suffix)
 - `username\repo` (wrong separator)
 
-#### Case Sensitivity:
+#### Case:
 
-Repository names are **case-sensitive**. Ensure exact match:
-- Correct: `WKDSteve/github_stats.nvim`
-- Incorrect: `WKDSteve/github_stats.nvim` (wrong case)
+GitHub answers in any case, but the plugin keys the stored history by the name as written. Write it as GitHub shows
+it (`WKDSteve/github_stats.nvim`, not `wkdsteve/github_stats.nvim`), or a later correction starts a second history.
 
 ---
 
@@ -445,7 +444,7 @@ Get-Content "$env:USERPROFILE\.github_token"
 
 #### Solutions:
 1. Verify repository exists: https://github.com/USERNAME/REPO
-2. Check exact name (case-sensitive)
+2. Check the exact name
 3. Ensure your account has access (for private/organization repos)
 4. Verify token has `repo` permission
 

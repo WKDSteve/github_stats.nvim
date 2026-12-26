@@ -49,7 +49,7 @@ To decide in the spec instead, one key:
 
 The mode is decided in this order, first match wins:
 
-1. `storage` in `setup()`.
+1. A mode given by `storage` in `setup()` (`"remote"`, `"local"`, or `mode` in the table; a table with only `repo` or `dir` does not decide it).
 2. `config_dir` or `data_dir` in `setup()`: you manage the folder yourself, so local.
 3. The guide's answer on this machine (`stdpath("data")/github_stats.nvim-remote.json`).
 4. Remote.
@@ -115,7 +115,7 @@ classic token.
 `templates/vault/.github/workflows/collect.yml`, copied into the data repository:
 
 - runs every day at 04:23 UTC, and on demand (`workflow_dispatch`);
-- installs Neovim (`rhysd/action-setup-vim`, pinned to a version), clones
+- installs the stable Neovim (`rhysd/action-setup-vim`, the action pinned to a commit), clones
   `github_stats.nvim` and `lib.nvim` at a pinned tag (see "Pinned code" below);
 - runs `scripts/github_stats.lua collect --force --token-env=GH_STATS_TOKEN
   --config-dir=<the repository>`, which is the same code a background cycle runs:

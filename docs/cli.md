@@ -46,8 +46,10 @@ The configuration is the plugin's `config.json`, the file the editor reads too. 
 editor's Lua config are **not** seen: a headless run loads no user config. Put what both should share (`repos`,
 `watch_users`, `fetch_interval_hours`, `token_source`, ...) into `config.json`, or pass the folders and `--repos`.
 
-The history is the same one the editor writes, and the fetch interval is shared through `last_fetch.json`: a
-scheduled run and an open editor never fetch the same day twice.
+In local mode the history is the same one the editor writes, and the fetch interval is shared through
+`last_fetch.json`: a scheduled run and an open editor never fetch the same day twice. In [remote mode](FEATURES/REMOTE.md)
+the editor reads the clone of the data repository, while a headless run without `--config-dir` still uses the local
+folder: pass `--config-dir=<the clone>` to read what the editor shows.
 
 `root.json`, the pointer other programs follow to the digests, is written as in the editor. With `--config-dir`,
 `--data-dir` or `--digest-dir` it is **left alone**: a run on other folders (a trial, a second history) must not

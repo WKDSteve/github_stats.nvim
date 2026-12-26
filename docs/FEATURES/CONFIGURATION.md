@@ -6,7 +6,7 @@
 
 Two interchangeable configuration methods with a fixed precedence:
 `setup({ ... })` opts (highest) over a `config.json` in `config_dir`
-(created with defaults on first run if neither is supplied) over
+(created with the defaults on the first run) over
 `config/DEFAULTS.lua`'s built-in defaults. The merge is done by
 `lib.lua.config`, so a partial `setup()` table overrides only the keys it
 names (a list is replaced as a whole). A key nobody knows or a value of the

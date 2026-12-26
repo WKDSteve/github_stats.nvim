@@ -21,7 +21,7 @@ one asynchronous writer of the three, reported through a callback rather
 than a return value. Without pdfport the export fails with a clear error
 rather than silently downgrading to another format.
 
-Every summary export (single-repo or `all`) includes a Highlights section
-from `analytics.compute_highlights`. `all` + `both` produces one combined
+Every `all` summary export includes a Highlights section
+from `analytics.compute_highlights` (a single-repository report has none). `all` + `both` produces one combined
 summary carrying both clones and views highlights, rather than two separate
 reports.

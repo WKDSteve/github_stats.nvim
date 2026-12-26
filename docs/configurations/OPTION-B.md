@@ -33,9 +33,9 @@ Configure GitHub Stats using an external JSON configuration file for persistence
     - [Run Healthcheck](#run-healthcheck)
     - [Debug Information](#debug-information)
     - [Common Issues](#common-issues)
-      - ["Failed to parse config JSON"](#failed-to-parse-config-json)
+      - ["Configuration error: Failed to load config.json: ..."](#configuration-error-failed-to-load-configjson-)
       - ["No repositories configured"](#no-repositories-configured)
-      - ["Failed to read config file: Permission denied"](#failed-to-read-config-file-permission-denied)
+      - [The same error with "Permission denied"](#the-same-error-with-permission-denied)
   - [Migration to Option A](#migration-to-option-a)
     - [Step 1: Read Current Configuration](#step-1-read-current-configuration)
     - [Step 2: Convert to Lua Setup](#step-2-convert-to-lua-setup)
@@ -123,7 +123,7 @@ nvim "$env:LOCALAPPDATA\nvim\lua\plugins\github-stats\config.json"
 
 ### Default Configuration
 
-When first created, the file contains:
+When first created, the file contains every option with its default (`config/DEFAULTS.lua`), among them:
 
 ```json
 {
@@ -225,10 +225,10 @@ cat > ~/.config/nvim/.gitignore << 'EOF'
 *~
 
 # GitHub Stats - Don't sync system-specific files
-github-stats/last_fetch.json
+lua/plugins/github-stats/last_fetch.json
 
 # GitHub Stats - Optional: Uncomment to not sync data
-# github-stats/data/
+# lua/plugins/github-stats/data/
 EOF
 ```
 
@@ -252,10 +252,10 @@ EOF
 cd ~/.config/nvim
 
 # Add GitHub Stats config
-git add github-stats/config.json
+git add lua/plugins/github-stats/config.json
 
 # Optional: Add data if syncing
-# git add github-stats/data/
+# git add lua/plugins/github-stats/data/
 
 # Commit
 git commit -m "Add GitHub Stats configuration"
@@ -355,7 +355,7 @@ cat ~/.config/nvim/lua/plugins/github-stats/config.json | jq .
 :lua print(vim.inspect(require("github_stats").config.get()))
 ```
 
-#### Expected output:
+#### Expected output (excerpt; the table holds every option with its value):
 ```lua
 {
   repos = { "username/repo1", "username/repo2" },
@@ -386,14 +386,14 @@ Verifies:
 ```
 
 Shows:
-- Current configuration values (from config.json)
+- Repository counts, token source, notification level and background setting
 - Token status
 - Last fetch results
 - API connectivity test
 
 ### Common Issues
 
-#### "Failed to parse config JSON"
+#### "Configuration error: Failed to load config.json: ..."
 
 **Cause:** Invalid JSON syntax
 
@@ -437,7 +437,7 @@ Or auto-discover instead of listing repos individually:
 
 Restart Neovim.
 
-#### "Failed to read config file: Permission denied"
+#### The same error with "Permission denied"
 
 ##### Linux/macOS:
 ```bash

@@ -30,8 +30,7 @@ into [the documentation index](../README.md).
 Several items exist only as design notes and are **planned, not
 implemented**: notification thresholds, comparison baselines, interactive
 chart navigation, repository groups/tags, export templates, autocomplete
-date suggestions, fetch progress indicators for many-repo runs, and webhook
-integration. There is no `thresholds.lua`, no `:GithubStats baseline` route,
+date suggestions, and webhook integration. There is no `thresholds.lua`, no `:GithubStats baseline` route,
 no `groups.lua`, and no webhook module anywhere under `lua/`. They are left
 out of this catalog on purpose: a feature page for something that does not
 exist is the most expensive kind of documentation bug.

@@ -98,7 +98,8 @@ answered on screen. `refresh_all`/`force_refresh` are
 implemented in
 [`lua/github_stats/dashboard/actions.lua`](../lua/github_stats/dashboard/actions.lua)
 and go through [`lua/github_stats/fetcher.lua`](../lua/github_stats/fetcher.lua)
-to hit the GitHub API, bypassing the normal fetch-interval check.
+to hit the GitHub API, bypassing the normal fetch-interval check. In remote mode
+both pull the data repository instead.
 
 ### Fixed
 
@@ -121,7 +122,7 @@ tied to the customizable action set above):
 
 | Event | Group | Scope | Location | Purpose |
 |---|---|---|---|---|
-| `VimEnter` | `GithubStatsAutoFetch` | global | [`lua/github_stats/bindings/autocmds.lua`](../lua/github_stats/bindings/autocmds.lua) | Starts the background fetch/discovery cycle; opens the dashboard 1s later if `dashboard.enabled` and `dashboard.auto_open` are both set |
+| `VimEnter` | `GithubStatsAutoFetch` | global | [`lua/github_stats/bindings/autocmds.lua`](../lua/github_stats/bindings/autocmds.lua) | Starts the background fetch/discovery cycle (remote mode: first clones a data repository that is known but not there yet); opens the setup guide on the first start; opens the dashboard 1s later if `dashboard.enabled` and `dashboard.auto_open` are both set |
 | `BufWipeout` | – | dashboard buffer | [`lua/github_stats/dashboard/init.lua`](../lua/github_stats/dashboard/init.lua) | Cleans up dashboard state/timers when the dashboard buffer is wiped |
 | `VimResized` | – | dashboard buffer | [`lua/github_stats/dashboard/init.lua`](../lua/github_stats/dashboard/init.lua) | Recomputes the float's width/height/centering for the new editor size and re-renders |
 
