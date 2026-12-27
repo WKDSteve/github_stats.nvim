@@ -145,8 +145,36 @@ describe("analytics queries", function()
       assert.equals(9, stats.total_uniques)
     end)
 
+    it("takes today in UTC, like the days GitHub reports, not in the machine's time zone", function()
+      local real_date = os.date
+      -- a machine ahead of UTC, shortly after its midnight: the local date is one day further than the UTC date
+      os.date = function(format, time)
+        format = format or "%c"
+        if time == nil and format:sub(1, 1) ~= "!" then
+          return real_date(format, os.time() + 86400)
+        end
+        return real_date(format, time)
+      end
+      local today = real_date("!%Y-%m-%d")
+      write_fetch(
+        REPO,
+        "clones",
+        "2026-03-05T09:00:00Z",
+        clones_payload({
+          { "2026-03-01", 4, 2 },
+          { today, 999, 999 },
+        })
+      )
+
+      local ok, stats = pcall(analytics.query_metric, { repo = REPO, metric = "clones" })
+      os.date = real_date
+
+      assert.is_true(ok, tostring(stats))
+      assert.equals(4, stats.total_count)
+    end)
+
     it("drops today, whose numbers are still incomplete", function()
-      local today = os.date("%Y-%m-%d")
+      local today = os.date("!%Y-%m-%d")
       write_fetch(
         REPO,
         "clones",
@@ -194,7 +222,7 @@ describe("analytics queries", function()
         "2026-03-10T09:00:00Z",
         clones_payload({
           { "2026-03-01", 1, 1 },
-          { os.date("%Y-%m-%d", os.time() - 86400), 6, 6 },
+          { os.date("!%Y-%m-%d", os.time() - 86400), 6, 6 },
         })
       )
 

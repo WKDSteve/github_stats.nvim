@@ -250,7 +250,7 @@ describe("analytics", function()
       -- six days against seven and invent a decline.
       local counts = {}
       for offset = 1, 14 do
-        counts[tostring(os.date("%Y-%m-%d", os.time() - offset * 86400))] = 10
+        counts[tostring(os.date("!%Y-%m-%d", os.time() - offset * 86400))] = 10
       end
 
       ---@diagnostic disable-next-line: undefined-field
