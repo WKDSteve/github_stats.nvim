@@ -156,6 +156,13 @@ function M.scaffold(dir, opts)
       return false, err, copied
     end
   end
+  if opts.seed_data_dir and vim.fn.isdirectory(opts.seed_data_dir) == 1 then
+    local count, err = M.copy_tree(opts.seed_data_dir, dir .. "/data")
+    copied = copied + count
+    if err then
+      return false, err, copied
+    end
+  end
 
   local values = M.values(opts.repo, opts)
   local templates = M.template_dir()

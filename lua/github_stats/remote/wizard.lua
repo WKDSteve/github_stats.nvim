@@ -144,8 +144,9 @@ local function secret_present(repo)
 end
 
 ---Where this machine's history is when it fetches itself: offered for taking over into a new data repository.
----@return string|nil dir the folder, when it holds a history
+---@return string|nil dir the config folder, when this machine holds a history
 ---@return integer files
+---@return string|nil data the folder the history files are in
 local function local_history()
   local config = require("github_stats.config")
   local dir = config.get_config_dir and config.get_config_dir()
@@ -162,7 +163,7 @@ local function local_history()
   if files == 0 then
     return nil, 0
   end
-  return dir, files
+  return dir, files, data
 end
 
 ---Step 4: the workflow's secret.
@@ -336,17 +337,23 @@ local function ensure_repository(s, repo, login)
     return true
   end
 
-  local seed, files = local_history()
-  local seed_dir = nil
+  local seed, files, history = local_history()
+  local seed_dir, seed_data_dir = nil, nil
   if seed then
     local answer = M.ui.confirm({
-      question = ("Take over the history this machine already has (%d files in %s)?"):format(files, seed),
+      question = ("Take over the history this machine already has (%d files in %s)?"):format(files, history),
       choices = { "Take it over", "Start empty" },
     })
     if answer == nil then
       return false
     end
-    seed_dir = answer == "Take it over" and seed or nil
+    if answer == "Take it over" then
+      seed_dir = seed
+      -- A `data_dir` of its own is not part of the config folder: it is copied into `data/`, where a clone keeps it.
+      if vim.fs.normalize(history, { expand_env = false }) ~= vim.fs.normalize(seed .. "/data", { expand_env = false }) then
+        seed_data_dir = history
+      end
+    end
   end
   -- A taken-over history brings its own config.json; a fresh one needs to know what to track.
   local tracked = nil
@@ -366,6 +373,7 @@ local function ensure_repository(s, repo, login)
     repo = repo,
     dir = s.dir,
     seed_dir = seed_dir,
+    seed_data_dir = seed_data_dir,
     config = tracked,
   })
   if not ok then
