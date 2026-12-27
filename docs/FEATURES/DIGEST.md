@@ -145,9 +145,8 @@ built by copying named fields, so nothing else from the plugin's configuration
 - **No traffic for repositories the token cannot push to.** GitHub refuses it;
   such a repository simply has no digest.
 - **History starts the day the collector started.** Before that, nothing.
-- **Windows are approximate at the day boundary.** "Today is incomplete" is
-  judged by the local calendar, the 7/30/90 windows are counted in UTC; the
-  difference is at most one day at the edge and matches the dashboard.
+- **Days are UTC days**, as GitHub counts them. "Today", which is left out as
+  incomplete, is the UTC date, not the local one.
 
 ## When it is written
 
