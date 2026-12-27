@@ -90,6 +90,8 @@ documented as part of the features they affect in
   counted, or a complete one left out of totals and trends.
 - **Taking a history over from a `data_dir`** outside `config_dir`: only the config folder was copied into the new data
   repository, while the message counted the history's files.
+- **Taking a history over no longer commits a token file**: the configured `token_file`, and files named like one, stay
+  out of the data repository (a file that was already pushed is not removed by this: revoke such a token).
 - **Taking a history over**: a file whose copy breaks off (a full disk) is no longer left half written.
 - **Diff**: a month that does not exist is an error; the last day of a month that ends on the switch to summer time counts.
 - **Dashboard**: opening it leaves file buffers with a similar name alone and works in a very small terminal; the header
