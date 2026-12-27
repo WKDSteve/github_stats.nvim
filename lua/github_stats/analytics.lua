@@ -62,10 +62,11 @@ local function extract_date(timestamp)
 end
 
 ---@internal
----Get today's date in YYYY-MM-DD format
+---Get today's date in YYYY-MM-DD format, in UTC: GitHub's days are UTC days, so the machine's local date would let the
+---incomplete day through (or drop a complete one) for the hours the two differ.
 ---@return string
 local function get_today()
-  return tostring(os.date("%Y-%m-%d"))
+  return tostring(os.date("!%Y-%m-%d"))
 end
 
 ---@internal

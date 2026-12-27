@@ -86,6 +86,8 @@ documented as part of the features they affect in
 - **Export**: no empty last row, paths with spaces, the period of clones and views in the combined summary, and a warning
   when one of the two metrics could not be read. A file that already exists is replaced only after a question;
   `:GithubStats! export` does not ask, and without a UI the file is kept.
+- **Today is the UTC day**, as GitHub counts it: in the hours in which the local date differs, the unfinished day was
+  counted, or a complete one left out of totals and trends.
 - **Taking a history over**: a file whose copy breaks off (a full disk) is no longer left half written.
 - **Diff**: a month that does not exist is an error; the last day of a month that ends on the switch to summer time counts.
 - **Dashboard**: opening it leaves file buffers with a similar name alone and works in a very small terminal; the header
