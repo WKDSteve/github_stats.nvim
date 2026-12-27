@@ -91,7 +91,8 @@ local function token_file_test()
   local token_file = configured and canonical(vim.fn.expand(configured))
   return function(path)
     local base = vim.fs.basename(path):lower()
-    return base == "token" or base == "token.txt" or base:match("[%._%-]token$") ~= nil or canonical(path) == token_file
+    local named = base:find("token", 1, true) ~= nil and not base:find("%.json$")
+    return named or base == ".env" or base:find("^%.env%.") ~= nil or canonical(path) == token_file
   end
 end
 

@@ -1052,7 +1052,7 @@ describe("remote", function()
       local seed, dir = tmp .. "/seed", tmp .. "/new"
       vim.fn.mkdir(seed .. "/data/me_api_token/clones", "p")
       vim.fn.writefile({ "{}" }, seed .. "/data/me_api_token/clones/2026-11-01T00-00-00.json")
-      for _, name in ipairs({ "secret.txt", ".github_token", "gh.token", "work_token" }) do
+      for _, name in ipairs({ "secret.txt", ".github_token", "gh.token", "work_token", "GitHub-Token.txt", ".env", ".env.local" }) do
         vim.fn.writefile({ "invented-not-a-token" }, seed .. "/" .. name)
       end
       local config = require("github_stats.config")
@@ -1063,7 +1063,7 @@ describe("remote", function()
       config.init({ config_dir = tmp .. "/cfg" })
       assert.is_true(ok, err)
       assert.equals(1, vim.fn.filereadable(dir .. "/data/me_api_token/clones/2026-11-01T00-00-00.json"))
-      for _, name in ipairs({ "secret.txt", ".github_token", "gh.token", "work_token" }) do
+      for _, name in ipairs({ "secret.txt", ".github_token", "gh.token", "work_token", "GitHub-Token.txt", ".env", ".env.local" }) do
         assert.equals(0, vim.fn.filereadable(dir .. "/" .. name), name .. " was copied into the data repository")
       end
       assert.equals(2, copied, "the history file and the config.json of the seed")
