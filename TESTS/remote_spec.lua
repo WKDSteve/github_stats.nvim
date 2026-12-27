@@ -1047,6 +1047,29 @@ describe("remote", function()
     end)
   end)
 
+  describe("create.scaffold with a token file in the folder to take over", function()
+    it("copies the history but no token: not the configured token_file, not a file named like one", function()
+      local seed, dir = tmp .. "/seed", tmp .. "/new"
+      vim.fn.mkdir(seed .. "/data/me_api_token/clones", "p")
+      vim.fn.writefile({ "{}" }, seed .. "/data/me_api_token/clones/2026-11-01T00-00-00.json")
+      for _, name in ipairs({ "secret.txt", ".github_token", "gh.token", "work_token" }) do
+        vim.fn.writefile({ "invented-not-a-token" }, seed .. "/" .. name)
+      end
+      local config = require("github_stats.config")
+      config.init({ config_dir = seed, token_source = "file", token_file = seed .. "/secret.txt" })
+
+      local ok, err, copied = require("github_stats.remote.create").scaffold(dir, { repo = "me/data", seed_dir = seed })
+
+      config.init({ config_dir = tmp .. "/cfg" })
+      assert.is_true(ok, err)
+      assert.equals(1, vim.fn.filereadable(dir .. "/data/me_api_token/clones/2026-11-01T00-00-00.json"))
+      for _, name in ipairs({ "secret.txt", ".github_token", "gh.token", "work_token" }) do
+        assert.equals(0, vim.fn.filereadable(dir .. "/" .. name), name .. " was copied into the data repository")
+      end
+      assert.equals(2, copied, "the history file and the config.json of the seed")
+    end)
+  end)
+
   describe("create.create", function()
     it("commits and creates the private repository with gh, pushing the first commit", function()
       local dir = tmp .. "/made"

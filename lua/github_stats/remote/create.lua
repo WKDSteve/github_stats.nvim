@@ -76,13 +76,33 @@ local function entries(root)
   return list
 end
 
+---@param path string
+---@return string # comparable: links resolved, forward slashes, lower case on Windows
+local function canonical(path)
+  local real = vim.fs.normalize(uv.fs_realpath(path) or path, { expand_env = false })
+  return vim.fn.has("win32") == 1 and real:lower() or real
+end
+
+---Tells a file that holds a token: the configured `token_file`, or a name such files are usually given. The data
+---repository is committed and pushed, so none of them may get into it. (History files all end in `.json`.)
+---@return fun(path: string): boolean
+local function token_file_test()
+  local configured = (require("github_stats.config").get() or {}).token_file
+  local token_file = configured and canonical(vim.fn.expand(configured))
+  return function(path)
+    local base = vim.fs.basename(path):lower()
+    return base == "token" or base == "token.txt" or base:match("[%._%-]token$") ~= nil or canonical(path) == token_file
+  end
+end
+
 ---Copy every file under `from` into `to` (not `.git`). Existing files in `to` are overwritten, each once its copy is
 ---complete: one that fails leaves the old file, or none. (A lib.nvim before 2026-12-24 writes straight into the target.)
 ---@param from string
 ---@param to string
+---@param skip? fun(path: string): boolean files to leave out
 ---@return integer copied
 ---@return string|nil err
-function M.copy_tree(from, to)
+function M.copy_tree(from, to, skip)
   local copied = 0
   local copy_file = require("lib.nvim.cross.fs.mutate").copy_file
   for _, entry in ipairs(entries(from)) do
@@ -93,7 +113,7 @@ function M.copy_tree(from, to)
       local dst = to .. "/" .. name
       if kind == "directory" then
         vim.fn.mkdir(dst, "p")
-      elseif kind == "file" then
+      elseif kind == "file" and not (skip and skip(src)) then
         vim.fn.mkdir(vim.fs.dirname(dst), "p")
         local ok, err = copy_file(src, dst)
         if not ok then
@@ -149,19 +169,34 @@ function M.scaffold(dir, opts)
   vim.fn.mkdir(dir, "p")
 
   local copied = 0
+  local is_token, left_out = token_file_test(), {}
+  local function skip(path)
+    if not is_token(path) then
+      return false
+    end
+    left_out[#left_out + 1] = path
+    return true
+  end
   if opts.seed_dir and vim.fn.isdirectory(opts.seed_dir) == 1 then
     local err
-    copied, err = M.copy_tree(opts.seed_dir, dir)
+    copied, err = M.copy_tree(opts.seed_dir, dir, skip)
     if err then
       return false, err, copied
     end
   end
   if opts.seed_data_dir and vim.fn.isdirectory(opts.seed_data_dir) == 1 then
-    local count, err = M.copy_tree(opts.seed_data_dir, dir .. "/data")
+    local count, err = M.copy_tree(opts.seed_data_dir, dir .. "/data", skip)
     copied = copied + count
     if err then
       return false, err, copied
     end
+  end
+
+  if #left_out > 0 then
+    require("github_stats.config").notify(
+      ("[github-stats] Not taken over, it looks like a token: %s"):format(table.concat(left_out, ", ")),
+      "warn"
+    )
   end
 
   local values = M.values(opts.repo, opts)
