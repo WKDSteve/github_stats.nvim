@@ -70,8 +70,9 @@ it again resumes where it stopped.
    - It exists (you set it up on another machine): it is cloned. An empty one is not: the guide says so and stops.
    - It does not: it is created **private**, with the workflow, a README and your
      `config.json`. If this machine already has a local history, the guide offers to
-     take it over, so nothing collected so far is lost; a token file in that folder (your
-     `token_file`, or one named like a token) is left out. Without one it asks what the
+     take it over, so nothing collected so far is lost. Left out are your `token_file`,
+     `.env` and `.env.*` files, and every file with `token` in its name that does not
+     end in `.json`. Without a history to take over it asks what the
      workflow should track: all public repositories of your login except forks
      (`watch_users`, `watch_forks = false`), a
      list you type (`repos`), or nothing yet (you edit `config.json` later).
