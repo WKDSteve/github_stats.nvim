@@ -321,7 +321,8 @@ end
 ---@return GHStats.RetentionConfig
 function M.get_retention()
   if not config or not config.retention then
-    return lib_config.copy(DEFAULT_CONFIG.retention)
+    -- the options class leaves every section optional, the defaults have this one
+    return lib_config.copy(DEFAULT_CONFIG.retention --[[@as GHStats.RetentionConfig]])
   end
   return config.retention
 end

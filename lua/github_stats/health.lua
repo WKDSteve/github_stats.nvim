@@ -229,7 +229,7 @@ local function check_curl()
   -- previous io.popen ran a shell string and therefore had to carry one --
   -- `2>nul` on Windows against `2>&1` elsewhere -- purely to silence stderr
   -- that curl --version does not write in the first place.
-  local version_output = vim.fn.system({ "curl", "--version" })
+  local version_output = vim.fn.system({ "curl", "--version" }) --[[@as string]]
   if vim.v.shell_error ~= 0 then
     return false, "Failed to execute curl --version"
   end
@@ -490,7 +490,8 @@ function M.check()
   if cap_ok then
     health.ok(cap_msg)
   else
-    health[cap_level or "warn"](cap_msg, {
+    local report = cap_level == "error" and health.error or health.warn
+    report(cap_msg, {
       "Update WKDSteve/lib.nvim (e.g. :Lazy update lib.nvim, or move a pinned lockfile entry forward)",
     })
   end

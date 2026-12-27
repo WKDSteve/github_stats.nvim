@@ -339,7 +339,7 @@ local function ensure_repository(s, repo, login)
 
   local seed, files, history = local_history()
   local seed_dir, seed_data_dir = nil, nil
-  if seed then
+  if seed and history then
     local answer = M.ui.confirm({
       question = ("Take over the history this machine already has (%d files in %s)?"):format(files, history),
       choices = { "Take it over", "Start empty" },

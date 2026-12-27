@@ -63,7 +63,7 @@ local function resolve_slug(dir)
     return cached
   end
 
-  local slug = false
+  local slug = false ---@type string|false
   -- lib.nvim.git.remote's grammar handles gitlab.com/codeberg.org too, but
   -- this plugin only ever tracks github.com repos -- host is checked, the
   -- other two kinds fall through to `slug = false` same as any non-repo.

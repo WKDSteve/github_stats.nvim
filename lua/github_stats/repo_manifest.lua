@@ -183,8 +183,8 @@ end
 
 ---@class GHStats.ManifestNews
 ---@field listing GHStats.Listing|nil what the listings of the watched users said
----@field public GHStats.FoundRepo[]|nil explicit repositories GitHub called public
----@field private string[]|nil ... called private: their entry goes
+---@field public public GHStats.FoundRepo[]|nil explicit repositories GitHub called public
+---@field public private string[]|nil ... called private: their entry goes
 ---@field unknown string[]|nil ... could not be asked about: no longer confirmed
 
 ---Apply `news` to `repos` (changed in place).
@@ -415,15 +415,14 @@ function M.check_explicit(repos, opts, done)
     done(true)
     return
   end
-  ---@type GHStats.ManifestNews
-  local news = { public = {}, private = {}, unknown = {} }
+  local public, private, unknown = {}, {}, {} ---@type GHStats.FoundRepo[], string[], string[]
   local api = require("github_stats.api")
   require("lib.nvim.async").map_limit(due, 4, function(repo, _, next_one)
     api.get_visibility(repo, function(state, found)
       if state == "public" and found then
-        table.insert(news.public, found)
+        table.insert(public, found)
       else
-        table.insert(state == "private" and news.private or news.unknown, repo)
+        table.insert(state == "private" and private or unknown, repo)
         refused_at[repo] = state ~= "failed" and os.time() or nil
       end
       next_one(true)
@@ -431,10 +430,10 @@ function M.check_explicit(repos, opts, done)
   end, function(results)
     for i, repo in ipairs(due) do
       if not results[i] then
-        table.insert(news.unknown, repo) -- the request could not even be started
+        table.insert(unknown, repo) -- the request could not even be started
       end
     end
-    done(M.record(news))
+    done(M.record({ public = public, private = private, unknown = unknown }))
   end)
 end
 

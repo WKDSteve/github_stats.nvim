@@ -83,10 +83,10 @@ function M.execute(_args)
   tbl_insert(lines, string.rep("-", 60))
   local digest = require("github_stats.digest")
   tbl_insert(lines, str_format("Directory: %s", digest.digest_dir()))
+  local result = digest.last_result
   if digest.last_error then
     tbl_insert(lines, str_format("Last write raised: %s", digest.last_error))
-  elseif digest.last_result then
-    local result = digest.last_result
+  elseif result then
     tbl_insert(
       lines,
       str_format(

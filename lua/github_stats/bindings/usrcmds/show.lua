@@ -29,8 +29,8 @@ function M.execute(args)
 
   local repo = parts[1]
   local metric = parts[2]
-  local start_date = parts[3]
-  local end_date = parts[4]
+  local start_date = parts[3] ---@type string|nil
+  local end_date = parts[4] ---@type string|nil
 
   -- Validate metric
   if metric ~= "clones" and metric ~= "views" then
