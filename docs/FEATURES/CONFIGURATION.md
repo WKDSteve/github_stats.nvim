@@ -93,8 +93,8 @@ require("github_stats").setup({
 
   date_presets = {
     enabled = true, -- false: preset names are not accepted anywhere
-    -- The built-in names offered in completion and recognised by `show` and
-    -- `chart`. A time range (dashboard) accepts every built-in name regardless.
+    -- The built-in names that are offered and accepted: completion, `show`, `chart`
+    -- and the dashboard's time range. A name struck from the list is unknown.
     builtins = {
       "today", "yesterday", "last_week", "last_month", "last_quarter",
       "last_year", "this_week", "this_month", "this_quarter", "this_year",
@@ -107,7 +107,7 @@ require("github_stats").setup({
     enabled = true,    -- gates `auto_open` and the health section, not `:GithubStats dashboard`
     auto_open = false, -- open the dashboard about a second after startup
     -- Redraw an open dashboard from the stored data every n seconds; 0 = never.
-    -- `:checkhealth` reports values between 1 and 9.
+    -- A value between 1 and 9 runs every 10 s, and `:checkhealth` warns.
     refresh_interval_seconds = 300,
     sort_by = "views",    -- "clones" | "views" | "name" | "trend"
     time_range = "30d",   -- "7d", "4w", "3m", "1y", "max", "since:YYYY-MM-DD" or a preset name

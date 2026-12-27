@@ -36,5 +36,5 @@ a fetch has recorded something worth reading.
 `refresh_interval_seconds = 0` is reported as info ("Auto-refresh disabled by
 configuration") rather than rejected — it is the documented off switch, and
 health validation that failed the one value the docs recommend was a real
-bug in an earlier version. Any other value below `10` is still rejected as
-too aggressive.
+bug in an earlier version. A value between `0` and `10` is a warning: the
+dashboard re-renders every 10 seconds then.

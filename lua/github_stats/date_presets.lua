@@ -84,6 +84,14 @@ function M.list()
   return presets
 end
 
+---Whether `name` is one of the built-in names `date_presets.builtins` still lists.
+---@param cfg table
+---@param name string
+---@return boolean
+local function builtin_enabled(cfg, name)
+  return vim.tbl_contains(cfg.date_presets.builtins or {}, name)
+end
+
 ---Resolve preset name to date range
 ---@param preset_name string Name of the preset
 ---@param now? integer Reference time of the built-in presets (default `os.time()`)
@@ -102,8 +110,8 @@ function M.resolve(preset_name, now)
     return nil, nil, "Date presets are disabled"
   end
 
-  -- Try built-in presets first
-  local builtin_resolver = BUILTIN_PRESETS[preset_name]
+  -- Built-in presets first, unless the user struck the name from `builtins`
+  local builtin_resolver = builtin_enabled(cfg, preset_name) and BUILTIN_PRESETS[preset_name]
   if builtin_resolver then
     local ok, start_date, end_date = pcall(builtin_resolver, now)
     if ok then

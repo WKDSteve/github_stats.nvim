@@ -752,7 +752,8 @@ dashboard.refresh_interval_seconds  (integer)
     While the dashboard is open, re-render it every N seconds. This
     re-renders only; it never fetches, so an open dashboard cannot burn
     the API rate limit (see |github_stats-dashboard-auto-refresh|).
-    Set to 0 to disable. A non-number value is ignored.
+    Set to 0 to disable. A value below 10 runs every 10 seconds. A
+    non-number value is ignored.
     Default: 300 (5 minutes)
 
 dashboard.trend_window_days     (integer)

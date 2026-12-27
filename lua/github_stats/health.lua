@@ -635,7 +635,12 @@ function M.check()
         )
       elseif refresh == 0 then
         health.info("Auto-refresh disabled by configuration")
-      elseif refresh ~= nil and refresh < 10 then
+      elseif refresh ~= nil and refresh > 0 and refresh < 10 then
+        health.warn(
+          "dashboard.refresh_interval_seconds below 10 runs every 10 seconds",
+          { "Set dashboard.refresh_interval_seconds to 0 or a number >= 10 in config.json" }
+        )
+      elseif refresh ~= nil and refresh < 0 then
         health.error(
           "dashboard.refresh_interval_seconds must be 0 (disabled) or >= 10",
           { "Set dashboard.refresh_interval_seconds to 0 or a number >= 10 in config.json" }

@@ -465,6 +465,34 @@ describe("dashboard lifecycle", function()
       assert.is_not_nil(dashboard_state.get_state().auto_refresh_timer)
     end)
 
+    it("never runs more often than every 10 seconds", function()
+      local real_new_timer = vim.uv.new_timer
+      local started = {}
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.uv.new_timer = function()
+        return {
+          start = function(_, timeout, repeat_ms)
+            started[#started + 1] = { timeout, repeat_ms }
+          end,
+          stop = function() end,
+          close = function() end,
+          is_closing = function()
+            return false
+          end,
+        }
+      end
+
+      local ok, err = pcall(function()
+        setup_plugin({ dashboard = { refresh_interval_seconds = 1, render_debounce_ms = 0 } })
+        dashboard.open(false)
+        assert.same({ 10000, 10000 }, started[#started])
+        dashboard.close()
+      end)
+
+      vim.uv.new_timer = real_new_timer
+      assert.is_true(ok, tostring(err))
+    end)
+
     it("does not fetch: it only picks up what already landed on disk", function()
       setup_plugin({ dashboard = { refresh_interval_seconds = 300 } })
       dashboard.open(false)

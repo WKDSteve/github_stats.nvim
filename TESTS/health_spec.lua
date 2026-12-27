@@ -683,12 +683,13 @@ describe("health", function()
       assert.is_false(reported("error", "refresh_interval_seconds"))
     end)
 
-    it("rejects a refresh interval below 10 that is not 0", function()
+    it("warns about a refresh interval between 0 and 10, which runs every 10 seconds", function()
       cfg.dashboard.refresh_interval_seconds = 5
 
       health_mod.check()
 
-      assert.is_true(reported("error", "must be 0 (disabled) or >= 10"))
+      assert.is_true(reported("warn", "below 10 runs every 10 seconds"))
+      assert.is_false(reported("error", "refresh_interval_seconds"))
     end)
 
     it("rejects a non-numeric refresh interval", function()

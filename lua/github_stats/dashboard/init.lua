@@ -229,6 +229,10 @@ local function recompute_window_geometry()
   M.schedule_render(true)
 end
 
+---The shortest auto-refresh interval. A smaller value in the config (`:checkhealth` warns about it)
+---runs at this one.
+local MIN_REFRESH_SECONDS = 10
+
 ---@internal
 ---Start the periodic re-render advertised by `dashboard.refresh_interval_seconds`.
 ---@description
@@ -263,7 +267,7 @@ local function start_auto_refresh(state)
     return
   end
 
-  local interval_ms = math.floor(interval_seconds * 1000)
+  local interval_ms = math.floor(math.max(interval_seconds, MIN_REFRESH_SECONDS) * 1000)
   local timer = vim.uv.new_timer()
   if not timer then
     -- No auto-refresh without a timer; the refresh keys still work.

@@ -41,6 +41,47 @@ describe("date_presets", function()
     end)
   end)
 
+  describe("a built-in name struck from date_presets.builtins", function()
+    local config, original_get
+
+    before_each(function()
+      config = require("github_stats.config")
+      original_get = config.get
+      ---@diagnostic disable-next-line: duplicate-set-field
+      config.get = function()
+        return {
+          date_presets = {
+            enabled = true,
+            builtins = { "today" },
+            custom = {
+              last_week = function()
+                return "2025-01-01", "2025-01-07"
+              end,
+            },
+          },
+        }
+      end
+    end)
+
+    after_each(function()
+      config.get = original_get
+    end)
+
+    it("is unknown to resolve() and to the dashboard's time range", function()
+      local start, _, err = date_presets.resolve("last_month")
+      assert.is_nil(start)
+      assert.is_truthy(err:find("Unknown preset", 1, true))
+      local analytics = require("github_stats.analytics")
+      assert.is_false(select(3, analytics.parse_time_range("last_month")))
+      assert.is_true(select(3, analytics.parse_time_range("today")))
+      assert.is_true(select(3, analytics.parse_time_range("30d")))
+    end)
+
+    it("is free for a custom preset of the same name", function()
+      assert.equals("2025-01-01", (date_presets.resolve("last_week")))
+    end)
+  end)
+
   describe("preset detection", function()
     it("identifies preset names", function()
       ---@diagnostic disable-next-line: undefined-field

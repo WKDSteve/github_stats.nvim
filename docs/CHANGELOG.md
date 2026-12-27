@@ -24,6 +24,12 @@ dashboard bang, `dashboard.close()` crash, `setup(opts)` forwarding — are
 documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
+### Changed
+- A built-in preset name struck from `date_presets.builtins` is unknown everywhere, also as a dashboard time range
+  (`show` and `chart` rejected it already).
+- `dashboard.refresh_interval_seconds` below `10` (except `0`) re-renders every 10 seconds, and `:checkhealth` warns
+  instead of reporting an error.
+
 ### Added
 - **`watch_exclude` and `watch_forks`** leave repositories found through `watch_users` out, by name or pattern, and all
   forks. Neither applies to `repos`; without the keys nothing changes. The setup guide starts a new data repository

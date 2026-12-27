@@ -295,8 +295,8 @@ refresh_interval_seconds = 0
 ```
 
 A value that is not a number is ignored (no timer is started);
-`:checkhealth github_stats` reports it. Any other value below `10` is
-rejected there as too aggressive — `0` is the only way to switch it off.
+`:checkhealth github_stats` reports it. A value between `0` and `10` runs every
+10 seconds, and `:checkhealth` warns about it — `0` is the only way to switch it off.
 
 ---
 
