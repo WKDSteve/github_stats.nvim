@@ -181,18 +181,29 @@ case "${1:-}" in
     ;;
   *) full_suite=1 ;;
 esac
-for a in "$@"; do
-  case "$a" in
-    --file | --file=* | --list | --changed | --help | -h) full_suite=0 ;;
-  esac
-done
 lock_lib="${TESTING_NVIM_DIR:-}/scripts/suite-lock.sh"
-if [[ "$full_suite" == 1 && -n "$real_state" && -f "$lock_lib" ]]; then
+if [[ -f "$lock_lib" ]]; then
   # shellcheck disable=SC1090
   . "$lock_lib"
+fi
+if [[ "$full_suite" == 1 ]]; then
+  if declare -F suite_lock_full >/dev/null; then
+    # what is a selection (--file, --filter, ...) the runner checkout decides, as for its own scripts/test.sh
+    suite_lock_full "$@" || full_suite=0
+  else
+    for a in "$@"; do
+      case "$a" in
+        --file | --file=* | --filter | --filter=* | --list | --changed | --help | -h) full_suite=0 ;;
+      esac
+    done
+  fi
+fi
+if [[ "$full_suite" == 1 && -n "$real_state" ]] && declare -F suite_lock_acquire >/dev/null; then
   suite_lock_acquire "$real_state" "$ROOT"
 fi
 export XDG_STATE_HOME="$scratch/state"
+# the queue of heavy runs lives in the real state directory, never in this throwaway (testing.queue)
+export TESTING_THROWAWAY_STATE="$XDG_STATE_HOME"
 export XDG_CACHE_HOME="$scratch/cache"
 
 # No `exec`: the trap must remove the scratch directory afterwards (`set -e` keeps the exit code).
