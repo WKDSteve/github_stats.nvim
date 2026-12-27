@@ -1415,6 +1415,26 @@ describe("remote", function()
       assert.is_nil(remote.read_state().mode)
     end)
 
+    it("takes the history over from a data_dir outside config_dir", function()
+      local cfg, history = tmp .. "/cfg", tmp .. "/history"
+      vim.fn.mkdir(cfg, "p")
+      vim.fn.mkdir(history .. "/me_x/clones", "p")
+      vim.fn.writefile({ '{"repos":["me/x"]}' }, cfg .. "/config.json")
+      vim.fn.writefile({ "{}" }, history .. "/me_x/clones/2026-11-01T00-00-00.json")
+      local config = require("github_stats.config")
+      config.init({ config_dir = cfg, data_dir = history })
+      answer("gh repo view", { ok = false, code = 1, stderr = "not found" })
+      picks = { 1, "Take it over", true, "I set it myself" }
+
+      wizard.open()
+
+      config.init({ config_dir = cfg })
+      assert.equals(1, vim.fn.filereadable(tmp .. "/vault/data/me_x/clones/2026-11-01T00-00-00.json"))
+      assert.equals(1, vim.fn.filereadable(tmp .. "/vault/config.json"))
+      local asked = table.concat(questions, "\n"):gsub("\\", "/")
+      assert.is_truthy(asked:find(history, 1, true), "the question names the folder of the history")
+    end)
+
     it("shows how to set the secret when the user does it", function()
       answer("gh repo view", { ok = true })
       answer("gh secret list", { stdout = "[]" })
