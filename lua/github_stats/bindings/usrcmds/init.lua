@@ -135,6 +135,8 @@ function M.setup()
   composer.verb("GithubStats", {
     desc = "GitHub traffic stats: fetch, inspect, chart, export, diff",
     bang = true,
+    -- A word no argument takes is refused instead of dropped: `compact dry-run now` must not compact for real.
+    strict = true,
     routes = {
       {
         path = { "fetch" },
@@ -252,6 +254,8 @@ function M.setup()
           {
             name = "filepath",
             type = "PATH",
+            -- a path may hold blanks
+            greedy = true,
             desc = "Output file; .csv, .md or .pdf decides the format (asks before overwriting)",
           },
         },
