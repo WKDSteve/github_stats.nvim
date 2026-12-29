@@ -373,6 +373,7 @@ require("github_stats").setup({
     trend_window_days = 7,  -- trend = last N days vs the N before
     time_range = "30d",   -- "7d"/"30d"/"90d"/"max"/"all" or any T-prompt expression
     header_width = 72,    -- content width between the header box's borders
+    border = "rounded",   -- window border ("single", "none", ...); "" follows 'winborder'
     sparkline_width = 24, -- characters of each entry's daily sparkline
     render_debounce_ms = 50,
     menu = {

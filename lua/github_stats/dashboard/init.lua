@@ -176,16 +176,20 @@ local function create_dashboard_window(buf)
     row = geometry.row,
     col = geometry.col,
     style = "minimal",
-    border = "rounded",
-    title = " GitHub Stats Dashboard ",
-    title_pos = "center",
   }
 
-  local win = vim.api.nvim_open_win(buf, true, opts)
+  local border = ((config.get() or {}).dashboard or {}).border
+  local win = require("github_stats.dashboard.frame").open(buf, true, opts, border, " GitHub Stats Dashboard ", function(message)
+    config.notify("[github-stats] dashboard." .. message, "warn")
+  end)
 
   if not win or win == 0 then
     config.notify("[github-stats] Failed to create dashboard window", "error")
     return nil
+  end
+
+  if vim.api.nvim_win_get_config(win).title then
+    vim.api.nvim_win_set_config(win, { title = " GitHub Stats Dashboard ", title_pos = "center" })
   end
 
   -- Window options

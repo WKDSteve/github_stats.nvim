@@ -113,6 +113,7 @@ require("github_stats").setup({
     time_range = "30d",   -- "7d", "4w", "3m", "1y", "max", "since:YYYY-MM-DD" or a preset name
     trend_window_days = 7, -- the trend arrow compares the last n complete days with the n before
     header_width = 72,     -- width inside the header box; 20 or less counts as 72
+    border = "rounded",    -- border of the window; "" follows 'winborder', "none" shows no title either
     sparkline_width = 24,  -- characters of a row's daily sparkline
     render_debounce_ms = 50, -- minimum time between two redraws
     menu = {

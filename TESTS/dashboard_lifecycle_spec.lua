@@ -227,6 +227,52 @@ describe("dashboard lifecycle", function()
     end)
   end)
 
+  describe("dashboard.border", function()
+    ---@param border string?
+    local function opened(border)
+      setup_plugin({ dashboard = { refresh_interval_seconds = 0, border = border } })
+      dashboard.open(false)
+      local _, win = ui_state.get_buf_win()
+      return vim.api.nvim_win_get_config(win)
+    end
+
+    it("is rounded with the title in the middle unless set", function()
+      local cfg = opened(nil)
+      assert.equals("╭", cfg.border[1])
+      assert.equals(" GitHub Stats Dashboard ", cfg.title[1][1])
+      assert.equals("center", cfg.title_pos)
+    end)
+
+    it("takes another border, and none at all, where no title is possible", function()
+      assert.equals("┌", opened("single").border[1])
+      dashboard.close()
+      assert.is_nil(opened("none").title)
+      assert.equals(0, #notices)
+    end)
+
+    it("opens rounded and says so for a name Neovim does not know", function()
+      assert.equals("╭", opened("roundd").border[1])
+      assert.equals(1, #notices)
+      assert.is_truthy(notices[1].message:find("dashboard.border", 1, true))
+    end)
+
+    it("follows 'winborder' when empty", function()
+      if vim.fn.exists("+winborder") == 0 then
+        print("n/a  no 'winborder' in this Neovim")
+        return
+      end
+      local before = vim.o.winborder
+      vim.o.winborder = "double"
+      local cfg = opened("")
+      vim.o.winborder = ""
+      dashboard.close()
+      local plain = opened("")
+      vim.o.winborder = before
+      assert.equals("╔", cfg.border[1])
+      assert.is_nil(plain.title)
+    end)
+  end)
+
   -- PERF-92: geometry was only ever computed at open time, so a terminal/
   -- tmux-pane resize left the float at its original size/position for the
   -- rest of the session.

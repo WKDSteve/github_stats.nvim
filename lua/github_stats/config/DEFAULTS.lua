@@ -92,6 +92,8 @@ local DEFAULT_CONFIG = {
     -- header box's borders; `sparkline_width` how many characters one row's
     -- daily breakdown gets.
     header_width = 72,
+    -- Border of the dashboard window: a name `nvim_open_win` knows, or "" to follow 'winborder'.
+    border = "rounded",
     sparkline_width = 24,
     render_debounce_ms = 50,
     -- Right-click context menu (entries provided by

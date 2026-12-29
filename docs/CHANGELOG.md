@@ -24,6 +24,9 @@ dashboard bang, `dashboard.close()` crash, `setup(opts)` forwarding — are
 documented as part of the features they affect in
 [`docs/FEATURES/`](FEATURES/README.md), not repeated here.)
 
+### Added
+- `dashboard.border`: the border of the dashboard window; `""` follows `'winborder'`.
+
 ### Changed
 - A built-in preset name struck from `date_presets.builtins` is unknown everywhere, also as a dashboard time range
   (`show` and `chart` rejected it already).

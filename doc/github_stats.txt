@@ -777,6 +777,12 @@ dashboard.header_width          (integer)
     Width of the content between the header box's borders.
     Default: 72
 
+dashboard.border                (string)
+    Border of the dashboard window: a border name of |nvim_open_win()|, or ""
+    to follow 'winborder'. Without a border the window has no title. A name
+    Neovim does not know is reported and "rounded" is shown.
+    Default: "rounded"
+
 dashboard.sparkline_width       (integer)
     Characters of the daily sparkline in each entry.
     Default: 24

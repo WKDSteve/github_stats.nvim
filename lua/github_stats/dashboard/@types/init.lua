@@ -51,6 +51,7 @@
 ---@field time_range? string Default time range filter: "7d"/"30d"/"90d"/"max"/"all" or any expression accepted by `github_stats.analytics.parse_time_range`
 ---@field trend_window_days? integer Days per trend comparison window: the last N complete days versus the N before them, independent of the displayed range (default 7)
 ---@field header_width? integer Content width between the header box's borders (default 72)
+---@field border? string Border of the dashboard window ("rounded" by default; "" follows 'winborder', "none" shows no title either)
 ---@field sparkline_width? integer Width of a row's daily-breakdown sparkline, in characters (default 24)
 ---@field render_debounce_ms? integer Minimum time between dashboard renders in ms (default 50)
 ---@field menu? GHStats.DashboardMenuConfig Right-click context menu (`ui.contextmenu`)
