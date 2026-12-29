@@ -1,6 +1,6 @@
 # GitHub traffic history
 
-The data store of [github_stats.nvim]({{PLUGIN_HOME}}): the GitHub traffic (clones, views,
+The data store of github_stats.nvim ({{PLUGIN_HOME}}): the GitHub traffic (clones, views,
 referrers, paths) of the repositories in `config.json`, collected once a day by the workflow in
 `.github/workflows/collect.yml` and committed here.
 
