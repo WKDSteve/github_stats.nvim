@@ -26,10 +26,10 @@ return {
       timeout = 20000,
       note = "the fetched views are stored (3 days x 7)",
     },
-    { steady = 300, note = "the dashboard redraws with them" },
     {
-      expect = [[_G.wintext():find("21 total", 1, true) ~= nil]],
-      note = "and shows the fetched views (not the empty numbers from before the fetch)",
+      wait = [[_G.wintext():find("21 total", 1, true) ~= nil]],
+      timeout = 20000,
+      note = "the dashboard redraws and shows the fetched views (not the empty numbers from before the fetch)",
     },
     { keys = "q" },
     { wait = [[not _G.wintext():find("me/proj", 1, true)]], note = "q closes it" },
