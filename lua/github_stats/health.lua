@@ -229,8 +229,14 @@ local function check_curl()
   -- previous io.popen ran a shell string and therefore had to carry one --
   -- `2>nul` on Windows against `2>&1` elsewhere -- purely to silence stderr
   -- that curl --version does not write in the first place.
-  local version_output = vim.fn.system({ "curl", "--version" }) --[[@as string]]
-  if vim.v.shell_error ~= 0 then
+  -- Started by its full path: Windows looks for a bare name in the current folder before $PATH, so a cloned project
+  -- with a `curl.exe` would have it started. A lib.nvim from before `argv` leaves the name as it is.
+  local argv = { "curl", "--version" }
+  if type(cross_executable.argv) == "function" then
+    argv = cross_executable.argv(argv)
+  end
+  local started, version_output = pcall(vim.fn.system, argv)
+  if not started or vim.v.shell_error ~= 0 then
     return false, "Failed to execute curl --version"
   end
 

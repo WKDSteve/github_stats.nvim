@@ -483,6 +483,29 @@ describe("health", function()
       assert.is_true(reported("ok", "curl available"))
     end)
 
+    it("starts curl by the path lib.nvim answers with, never by its bare name", function()
+      local cross = require("lib.nvim.cross.executable")
+      local real_argv, real_system = cross.argv, rawget(vim.fn, "system")
+      local started
+      ---@diagnostic disable-next-line: duplicate-set-field
+      cross.argv = function(argv)
+        return vim.list_extend({ "X:/of-path/" .. argv[1] }, argv, 2)
+      end
+      ---@diagnostic disable-next-line: duplicate-set-field
+      vim.fn.system = function(argv)
+        started = argv
+        error("E475: nothing is started here")
+      end
+
+      local ok, err = pcall(health_mod.check)
+
+      cross.argv = real_argv
+      vim.fn.system = real_system
+      assert.is_true(ok, tostring(err))
+      assert.are.same({ "X:/of-path/curl", "--version" }, started)
+      assert.is_true(reported("error", "Failed to execute curl --version"))
+    end)
+
     it("reports curl missing from PATH", function()
       local cross = require("lib.nvim.cross.executable")
       local real_exists = cross.exists
