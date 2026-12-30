@@ -1249,6 +1249,35 @@ describe("remote", function()
       assert.is_false(wizard.should_auto_open(remote.resolve({}, nil)))
     end)
 
+    it("does not take a gh of the current folder for an installed one", function()
+      -- `executable()` says yes for it on Windows (as the stand-in above does), lib.nvim never starts it
+      local lib = "lib.nvim.cross.executable"
+      local real = package.loaded[lib]
+      package.loaded[lib] = setmetatable({
+        installed = function(name)
+          return name ~= "gh"
+        end,
+      }, { __index = require(lib) })
+      local ok, err = pcall(function()
+        picks = { 1 }
+        wizard.open()
+        assert.matches("cli.github.com", notes[#notes])
+
+        remote.set_current(remote.resolve({ storage = { repo = "me/data", dir = tmp .. "/vault" } }, {}))
+        local message
+        remote.dispatch(function(_, why)
+          message = why
+        end)
+        assert.matches("not installed", message)
+
+        remote.clone({ repo = "me/data", dir = tmp .. "/fresh/vault" }, function() end)
+      end)
+      package.loaded[lib] = real
+      assert(ok, err)
+      assert.is_nil(call_of("gh"))
+      assert.is_not_nil(call_of("git clone --quiet https://github.com/me/data.git"))
+    end)
+
     it("switches this machine to local mode", function()
       picks = { 2 }
       wizard.open()

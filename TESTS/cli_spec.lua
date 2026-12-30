@@ -102,6 +102,25 @@ describe("cli", function()
     vim.fn.delete(tmp, "rf")
   end)
 
+  it("does not take a curl of the current folder for an installed one", function()
+    -- `executable()` says yes for it on Windows, lib.nvim never starts it
+    local lib = "lib.nvim.cross.executable"
+    local real, executable = package.loaded[lib], vim.fn.executable
+    package.loaded[lib] = setmetatable({
+      installed = function()
+        return false
+      end,
+    }, { __index = require(lib) })
+    vim.fn.executable = function()
+      return 1
+    end
+    local ok, code = pcall(run, args({ "collect" }))
+    package.loaded[lib], vim.fn.executable = real, executable
+    assert(ok, code)
+    assert.equals(3, code)
+    assert.matches("curl not found", stderr())
+  end)
+
   describe("scripts/github_stats.lua", function()
     ---Run the script of a copy of the plugin in a child Neovim.
     ---@param root string the copy
