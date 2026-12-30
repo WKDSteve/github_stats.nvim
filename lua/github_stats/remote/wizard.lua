@@ -87,7 +87,7 @@ end
 ---@return string|nil login
 ---@return string[]|nil help
 local function gh_login()
-  if vim.fn.executable("gh") ~= 1 then
+  if not require("github_stats.installed")("gh") then
     return nil,
       {
         "Remote mode creates and reads the data repository with the GitHub CLI.",

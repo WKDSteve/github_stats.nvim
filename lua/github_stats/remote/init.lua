@@ -246,7 +246,7 @@ function M.clone(s, on_done)
   end
   vim.fn.mkdir(vim.fs.dirname(s.dir), "p")
   local cmd
-  if vim.fn.executable("gh") == 1 then
+  if require("github_stats.installed")("gh") then
     cmd = { "gh", "repo", "clone", s.repo, s.dir, "--", "--quiet" }
   else
     cmd = { "git", "clone", "--quiet", ("https://github.com/%s.git"):format(s.repo), s.dir }
@@ -786,7 +786,7 @@ function M.dispatch(on_done)
     on_done(false, "no data repository in use (:GithubStats setup)")
     return
   end
-  if vim.fn.executable("gh") ~= 1 then
+  if not require("github_stats.installed")("gh") then
     on_done(false, ("the GitHub CLI (gh) is not installed; start it on github.com/%s/actions"):format(repo))
     return
   end

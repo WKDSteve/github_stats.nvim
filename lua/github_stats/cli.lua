@@ -254,7 +254,7 @@ end
 local function collect(opts)
   local config = require("github_stats.config")
 
-  if vim.fn.executable("curl") ~= 1 then
+  if not require("github_stats.installed")("curl") then
     say(io.stderr, "error: curl not found on PATH (every GitHub request goes through it)")
     return 3
   end
