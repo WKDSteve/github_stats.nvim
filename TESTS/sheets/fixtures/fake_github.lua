@@ -3,7 +3,10 @@
 -- command line). Nothing reaches GitHub: `curl` answers the GitHub REST endpoints the plugin asks for with local data
 -- (a 200 with headers, as `curl -i` prints it; a 404 for a repository named "gone"), `gh repo clone` clones the local bare repository named in
 -- `<state-dir>/origin.txt`, `gh api user` answers "me", `gh repo view` says the repository exists, `gh secret list`
--- lists the workflow's secret, every other `gh` call succeeds silently. Each call is one
+-- lists the workflow's secret, every other `gh` call succeeds silently. With `<state-dir>/first_machine.txt` (the path
+-- of a bare repository that is not there yet) the data repository and its secret do not exist: `gh repo view` fails
+-- until `gh repo create` has made that bare repository and pushed `--source` to it, `gh secret list` is empty until
+-- `gh secret set` has written its standard input to `<state-dir>/secret.txt`. Each call is one
 -- JSON file in `<state-dir>/calls/` (`{ "program": ..., "argv": [...] }`), which a sheet reads (`_G.calls()`).
 local state, program = arg[1], arg[2]
 local argv = {}
@@ -98,6 +101,41 @@ if program == "curl" then
 end
 
 if program == "gh" then
+  local fd_first = io.open(state .. "/first_machine.txt", "r")
+  if fd_first then
+    local origin = vim.trim(fd_first:read("*a"))
+    fd_first:close()
+    local verb = argv[1] .. " " .. tostring(argv[2])
+    if verb == "repo view" and vim.fn.isdirectory(origin) == 0 then
+      io.stderr:write("GraphQL: Could not resolve to a Repository with the name '" .. tostring(argv[3]) .. "'.\n")
+      os.exit(1)
+    elseif verb == "repo create" then
+      local source
+      for i, a in ipairs(argv) do
+        source = a == "--source" and argv[i + 1] or source
+      end
+      for _, cmd in ipairs({
+        { "git", "init", "--quiet", "--bare", "-b", "main", origin },
+        { "git", "-C", source, "remote", "add", "origin", origin },
+        { "git", "-C", source, "push", "--quiet", "-u", "origin", "main" },
+      }) do
+        local res = vim.system(cmd, { text = true }):wait()
+        if res.code ~= 0 then
+          io.stderr:write(res.stderr or "")
+          os.exit(res.code)
+        end
+      end
+      os.exit(0)
+    elseif verb == "secret set" then
+      local fd = assert(io.open(state .. "/secret.txt", "wb"))
+      fd:write(io.stdin:read("*a"))
+      fd:close()
+      os.exit(0)
+    elseif verb == "secret list" and vim.fn.filereadable(state .. "/secret.txt") == 0 then
+      io.stdout:write("[]\n")
+      os.exit(0)
+    end
+  end
   if argv[1] == "repo" and argv[2] == "clone" then
     local fd = io.open(state .. "/origin.txt", "r")
     local origin = fd and vim.trim(fd:read("*a")) or ""

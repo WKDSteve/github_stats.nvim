@@ -52,6 +52,6 @@ return {
     },
   },
   manual = {
-    ":GithubStats setup on the very first machine with a real GitHub account: it creates the data repository and sets the secret",
+    "With a real GitHub account: :GithubStats setup creates the data repository (ghs-setup-guide-first has a stand-in for gh)",
   },
 }
